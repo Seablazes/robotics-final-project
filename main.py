@@ -209,11 +209,7 @@ while Running:
 
     ## --- EVENT LOOP --- ##
     for event in pygame.event.get():
-        if event.type == pygame.QUIT:       # Quit the game
-            Running = False
-        elif event.type == pygame.KEYDOWN:  # Keypresses
-            if event.key == "":
-                    pass
+        if event.type == pygame.QUIT: Running = False
 
     ## --- CONSOLE INPUT --- ##
     x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
