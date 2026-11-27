@@ -253,7 +253,7 @@ while Running:
         elif x_move > LEFT_THRESHOLD: Player.facing_x = LEFT
         elif x_move < RIGHT_THRESHOLD: Player.facing_x = RIGHT
         else: Player.facing_x = 0
-        # Face up/down (higher y_move = down)
+        # Face up/down (higher y_move = up)
         if not(y_move < UP_THRESHOLD or y_move > DOWN_THRESHOLD):
             Player.facing_y = 0
         elif y_move < DOWN_THRESHOLD: Player.facing_y = DOWN
