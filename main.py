@@ -5,7 +5,7 @@ Programmer/s: Caylie del Rosario, Soph Kawada, Abri Wisco, Sam Zantua
 Description: TODO: fix
 """
 
-import sys
+from sys import exit
 import pygame
 from pathlib import Path
 from pynnacle_nexus import *
