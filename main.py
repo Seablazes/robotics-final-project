@@ -137,6 +137,13 @@ class Player(Character):
         if self.block_ready and not self.is_blocking:
             self.is_blocking = True
             self.block_ready = False
+    def stop_block(self):
+        if self.is_blocking:
+            self.is_blocking = False
+            self.block_ready = False
+            self.block_cd_max_frames = 60 + self.block_frame_counter
+            print(f"Stopped blocking with cooldown of {self.block_cd_max_frames} frames")
+            self.block_frame_counter = 0
 
     def update(self):
         # Dash
