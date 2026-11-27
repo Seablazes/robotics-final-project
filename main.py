@@ -57,10 +57,10 @@ OFFSET = 10 # so it works with joysticks that have diff default x/y values
     # Maximum value: 1023 (far left/up) higher = left/up
     # Middle value: x518 y 514
 
-RIGHT_THRESHOLD = DEFAULT_X - OFFSET # x below this = moves right
-LEFT_THRESHOLD = DEFAULT_X + OFFSET  # x above this = moves left
-DOWN_THRESHOLD = DEFAULT_Y - OFFSET  # y below this = moves down
-UP_THRESHOLD = DEFAULT_Y + OFFSET    # y above this = moves up
+RIGHT_THRESHOLD = DEFAULT_X - OFFSET # x tilted below this = moves right
+LEFT_THRESHOLD = DEFAULT_X + OFFSET  # x tilted above this = moves left
+DOWN_THRESHOLD = DEFAULT_Y - OFFSET  # y tilted below this = moves down
+UP_THRESHOLD = DEFAULT_Y + OFFSET    # y tilted above this = moves up
 
 # Directions for ease of use in movement code
 UP = -1   # towards 0
