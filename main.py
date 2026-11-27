@@ -126,6 +126,7 @@ class Player(Character):
                 self.dash_ready = False # Start dash cooldown
                 self.is_dashing = True  # For update function
 
+    # Regular movement functions
     def move(self):
         self.rect.x += self.speed * self.facing_left_right * dt
         self.rect.y += self.speed * self.facing_up_down * dt
