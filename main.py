@@ -242,14 +242,8 @@ while Running:
             Player.facing_up_down = UP
         else:
             Player.facing_up_down = 0
-        print((Player.facing_left_right, Player.facing_up_down))
-
-    if B_DASH.is_toggled():
-        Player.dash()
-    """if B_MELEE.is_toggled():
-        Player.dash_ready = True"""
-
-    Player.move()
+        # Ensures player only moves regularly if not dashing or blocking
+        Player.move()
 
     ## --- DRAWING --- ##
     window.fill((255, 255, 255))
