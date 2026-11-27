@@ -99,8 +99,8 @@ class Player(Character):
         self.speed = 200
 
         # Positioning
-        self.facing_up_down = 0  # 1 is down, -1 is up
-        self.facing_left_right = 0  # 1 is right, -1 is left
+        self.facing_y = 0  # 1 is DOWN, -1 is UP
+        self.facing_x = 0  # 1 is RIGHT, -1 is LEFT
 
         # Dash
         self.dash_ready = True
