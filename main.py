@@ -232,13 +232,10 @@ while Running:
     if not Player.is_dashing and not Player.is_blocking:
         # Face right/left (higher x_move = left)
         if not(x_move > LEFT_THRESHOLD or x_move < RIGHT_THRESHOLD):
-            Player.facing_left_right = 0
-        elif x_move > LEFT_THRESHOLD:
-            Player.facing_left_right = LEFT
-        elif x_move < RIGHT_THRESHOLD:
-            Player.facing_left_right = RIGHT
-        else:
-            Player.facing_left_right = 0
+            Player.facing_x = 0
+        elif x_move > LEFT_THRESHOLD: Player.facing_x = LEFT
+        elif x_move < RIGHT_THRESHOLD: Player.facing_x = RIGHT
+        else: Player.facing_x = 0
         # Face up/down (higher y_move = down)
         if not(y_move < UP_THRESHOLD or y_move > DOWN_THRESHOLD):
             Player.facing_up_down = 0
