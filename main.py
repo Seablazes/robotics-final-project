@@ -208,9 +208,22 @@ while Running:
     ## --- CONSOLE INPUT --- ##
     x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
 
-    ## --- UPDATING --- ##
-    # Player
-    if not Player.is_dashing: # dash temporarily disables regular movement
+    # Dash
+    if B_DASH.is_toggled() and not Player.is_blocking: # can't dash while blocking
+        Player.start_dash()
+
+    # Block
+    if not Player.is_dashing: # can't block while dashing
+        if B_SHIELD.read() == 0 and Player.block_ready:
+            Player.start_block() # starts blocking
+        elif B_SHIELD.read() == 0 and Player.is_blocking:
+            pass # player is already blocking
+        elif B_SHIELD.read() == 1 and Player.is_blocking:
+            Player.stop_block() # prematurely stop blocking
+        else: pass
+
+    # Regular movement
+    if not Player.is_dashing and not Player.is_blocking:
         # Face right/left (higher x_move = left)
         if not(x_move > LEFT_THRESHOLD or x_move < RIGHT_THRESHOLD):
             Player.facing_left_right = 0
