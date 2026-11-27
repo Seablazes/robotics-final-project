@@ -280,4 +280,4 @@ while Running:
 # CLEANUP
 # =========================================================================
 pygame.quit() # closes the window
-sys.exit()
+exit()
