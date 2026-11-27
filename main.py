@@ -146,6 +146,23 @@ class Player(Character):
             self.block_frame_counter = 0
 
     def update(self):
+        # Block
+        if self.is_blocking:
+            # Glow the button
+            LED_SHIELD.on()
+            self.block_frame_counter += 1 # per frame
+            if self.block_frame_counter >= self.block_max_frames:
+                self.stop_block()
+        if not self.block_ready and not self.is_blocking:
+            self.image = self.placeholder_base
+            self.is_blocking = False # for safety purposes
+            self.block_cd_frame_count += 1
+            if self.block_cd_frame_count >= self.dash_cd_max_frames:
+                self.block_cd_frame_count = 0
+                self.block_ready = True
+        if not self.is_blocking and self.block_ready:
+            LED_SHIELD.off() # idk
+
         # Dash
         if self.is_dashing:
             # Change sprite
