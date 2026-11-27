@@ -131,8 +131,10 @@ class Player(Character):
         self.rect.x += self.speed * self.facing_left_right * dt
         self.rect.y += self.speed * self.facing_up_down * dt
 
-    def block(self):
-        if self.block_ready:
+    # Blocking functions
+    def start_block(self):
+        print("Blocking")
+        if self.block_ready and not self.is_blocking:
             self.is_blocking = True
             self.block_ready = False
 
