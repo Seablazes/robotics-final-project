@@ -238,13 +238,10 @@ while Running:
         else: Player.facing_x = 0
         # Face up/down (higher y_move = down)
         if not(y_move < UP_THRESHOLD or y_move > DOWN_THRESHOLD):
-            Player.facing_up_down = 0
-        elif y_move < DOWN_THRESHOLD:
-            Player.facing_up_down = DOWN
-        elif y_move > UP_THRESHOLD:
-            Player.facing_up_down = UP
-        else:
-            Player.facing_up_down = 0
+            Player.facing_y = 0
+        elif y_move < DOWN_THRESHOLD: Player.facing_y = DOWN
+        elif y_move > UP_THRESHOLD: Player.facing_y = UP
+        else: Player.facing_y = 0
         # Ensures player only moves regularly if not dashing or blocking
         Player.move()
 
