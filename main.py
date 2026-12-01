@@ -15,14 +15,7 @@ from pynnacle_nexus import *
 # =========================================================================
 WINDOW_WIDTH = 1280
 WINDOW_HEIGHT = 720
-
 MAX_FPS = 60
-
-# Directions for ease of use
-UP = -1   # towards 0
-DOWN = 1  # towards WINDOW_HEIGHT
-LEFT = -1 # towards 0
-RIGHT = 1 # towards WINDOW_WIDTH
 
 ## --- FILE DIRECTORIES --- ##
 BASE_DIR = Path(__file__).resolve().parent
@@ -35,19 +28,16 @@ JOYSTICK_Y = AnalogInput(A5)
 
 B_SHIELD = Button(2) # upper left
 LED_SHIELD = DigitalOutput(3)
-
 B_MELEE = Button(4) # lower left
 LED_MELEE = DigitalOutput(5)
-
 B_RANGE = Button(7) # upper right
 LED_RANGE = DigitalOutput(6)
-
 B_DASH = Button(8) # lower right
 LED_DASH = DigitalOutput(9)
 
-# for calibration purposes
+# Get default centered value of joystick
 DEFAULT_X, DEFAULT_Y = JOYSTICK_X.read(), JOYSTICK_Y.read()
-# shouldn't get messed up by hardware failure/people moving it
+# Shouldn't get messed up by hardware failure/people moving it
 while DEFAULT_X == 0 or DEFAULT_Y == 0 or DEFAULT_X >= 600 or DEFAULT_Y >= 600:
     DEFAULT_X, DEFAULT_Y = JOYSTICK_X.read(), JOYSTICK_Y.read()
 OFFSET = 10 # so it works with joysticks that have diff default x/y values
@@ -74,32 +64,28 @@ RIGHT = 1 # towards WINDOW_WIDTH
 class Character(pygame.sprite.Sprite):
     def __init__(self, filename, scale, initial_center : tuple):
         super().__init__()
-        # Create and scale image
-        # TODO: allow for animation
+        # TODO: allow for animation, might remove hard-coded image scaling
         self.image = pygame.image.load(IMAGES_DIR / filename).convert_alpha()
-        self.image = pygame.transform.scale(self.image,
-            (self.image.width * scale, self.image.height * scale)
-        )
-
+        img_scale = (self.image.width * scale, self.image.height * scale)
+        self.image = pygame.transform.scale(self.image, img_scale)
+        # Position rectangle at initial center location
+        self.rect = self.image.get_frect(center=initial_center)
         # Game stats
         self.max_hp = 5        # maximum health stat
         self.hp = self.max_hp  # health remaining
         self.atk = 1           # damage dealt per attack
-
-        # Position rectangle at initial center location
-        self.rect = self.image.get_frect(center=initial_center)
-
-        # Default movement speed of the character
-        self.speed = 100 #pixels per second
+        self.speed = 100       # pixels moved per second
 
 class Player(Character):
     def __init__(self, filename, img_scale, initial_center):
         super().__init__(filename, img_scale, initial_center)
-        # Placeholders for images
+        # Placeholders for images, really basic right now
         self.placeholder_base = pygame.image.load(IMAGES_DIR / "stick figure.png").convert_alpha()
         self.placeholder_base = pygame.transform.scale(self.placeholder_base, (80, 80))
         self.placeholder_dash = pygame.image.load(IMAGES_DIR / "placeholder dash.png").convert_alpha()
         self.placeholder_dash = pygame.transform.scale(self.placeholder_dash, (80, 80))
+        self.placeholder_shield = pygame.image.load(IMAGES_DIR / "placeholder shield.png").convert_alpha()
+        self.placeholder_shield = pygame.transform.scale(self.placeholder_shield, (80, 80))
         self.image = self.placeholder_base
 
         # Game stats
@@ -121,35 +107,38 @@ class Player(Character):
 
         # Block
         self.block_ready = False
+        self.is_blocking = False
+        self.block_frame_counter = 0
+        self.block_max_frames = 120
+        self.block_cd_frame_count = 0
+        self.block_cd_max_frames = 0
 
-    def dash(self):
+
+    # Starts dash
+    def start_dash(self):
         if self.dash_ready: # Only dash when cooldown is done
-            print((JOYSTICK_X.read(), JOYSTICK_Y.read()))
-            self.dash_direction = (self.facing_left_right, self.facing_up_down)
+            self.dash_direction = (self.facing_x, self.facing_y)
             if self.dash_direction == (0, 0): #not moving
                 pass #don't dash if not moving
             else:
-                print(self.dash_direction)
                 self.dash_ready = False # Start dash cooldown
                 self.is_dashing = True  # For update function
 
     # Regular movement functions
     def move(self):
-        self.rect.x += self.speed * self.facing_left_right * dt
-        self.rect.y += self.speed * self.facing_up_down * dt
+        self.rect.x += self.speed * self.facing_x * dt
+        self.rect.y += self.speed * self.facing_y * dt
 
     # Blocking functions
     def start_block(self):
-        print("Blocking")
         if self.block_ready and not self.is_blocking:
             self.is_blocking = True
             self.block_ready = False
     def stop_block(self):
         if self.is_blocking:
             self.is_blocking = False
-            self.block_ready = False
+            self.block_ready = False # Shouldn't be able to block until cd ends
             self.block_cd_max_frames = 60 + self.block_frame_counter
-            print(f"Stopped blocking with cooldown of {self.block_cd_max_frames} frames")
             self.block_frame_counter = 0
 
     def update(self):
@@ -172,7 +161,7 @@ class Player(Character):
 
         # Dash
         if self.is_dashing:
-            # Change sprite
+            # Change sprite TODO: proper animation here
             self.image = self.placeholder_dash
             # Move in the correct direction
             if self.dash_direction[0] != 0: # move left/right
@@ -193,26 +182,23 @@ class Player(Character):
             if self.dash_cd_frame_count >= self.dash_cd_max_frames:
                 self.dash_cd_frame_count = 0
                 self.dash_ready = True
-
         # Edge detection
         if self.rect.top <= 0: self.rect.top = 0
         if self.rect.bottom >= WINDOW_HEIGHT: self.rect.bottom = WINDOW_HEIGHT
         if self.rect.left <= 0: self.rect.left = 0
         if self.rect.right >= WINDOW_WIDTH: self.rect.right = WINDOW_WIDTH
 
-
 # =========================================================================
 # INITIALIZATION
 # =========================================================================
-
 pygame.init()
 
 ## --- DISPLAY SURFACE --- ##
 window = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
 pygame.display.set_caption("Untitled Game")
 
+## -- GAME VARIABLES -- ##
 clock = pygame.Clock()
-
 Characters = pygame.sprite.Group()
 
 ## --- PLAYER CHARACTER --- ##
