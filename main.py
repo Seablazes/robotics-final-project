@@ -106,13 +106,25 @@ class Player(Character):
         self.dash_cd_max_frames = 30
 
         # Block
-        self.block_ready = False
+        self.block_ready = True
         self.is_blocking = False
-        self.block_frame_counter = 0
-        self.block_max_frames = 120
+        self.blocking_frame_count = 0
+        self.max_blocking_frames = 60
         self.block_cd_frame_count = 0
         self.block_cd_max_frames = 0
 
+    # starts and ends block
+    def start_block(self):
+        if self.block_ready and not self.is_dashing:
+            self.is_blocking = True
+            self.block_ready = False
+            print("Starting block")
+    def end_block(self):
+        print("Ending block")
+        if self.is_blocking:
+            self.is_blocking = False
+            self.block_cd_max_frames = self.blocking_frame_count * 2
+            self.blocking_frame_count = 0
 
     # Starts dash
     def start_dash(self):
@@ -129,35 +141,22 @@ class Player(Character):
         self.rect.x += self.speed * self.facing_x * dt
         self.rect.y += self.speed * self.facing_y * dt
 
-    # Blocking functions
-    def start_block(self):
-        if self.block_ready and not self.is_blocking:
-            self.is_blocking = True
-            self.block_ready = False
-    def stop_block(self):
-        if self.is_blocking:
-            self.is_blocking = False
-            self.block_ready = False # Shouldn't be able to block until cd ends
-            self.block_cd_max_frames = 60 + self.block_frame_counter
-            self.block_frame_counter = 0
-
     def update(self):
         # Block
         if self.is_blocking:
-            # Glow the button
-            LED_SHIELD.on()
-            self.block_frame_counter += 1 # per frame
-            if self.block_frame_counter >= self.block_max_frames:
-                self.stop_block()
-        if not self.block_ready and not self.is_blocking:
-            self.image = self.placeholder_base
-            self.is_blocking = False # for safety purposes
+            self.image = self.placeholder_shield
+            self.blocking_frame_count += 1
+            if self.blocking_frame_count >= self.max_blocking_frames:
+                self.end_block()
+        elif not self.is_blocking and not self.block_ready:
+            # Cooldown is happening
             self.block_cd_frame_count += 1
-            if self.block_cd_frame_count >= self.dash_cd_max_frames:
+            if self.block_cd_frame_count >= self.block_cd_max_frames:
+                # End cooldown
                 self.block_cd_frame_count = 0
+                self.block_cd_max_frames = 0
                 self.block_ready = True
-        if not self.is_blocking and self.block_ready:
-            LED_SHIELD.off() # idk
+
 
         # Dash
         if self.is_dashing:
@@ -174,14 +173,17 @@ class Player(Character):
             if self.dash_frame_counter >= self.dash_max_frames:
                 self.is_dashing = False
                 self.dash_frame_counter = 0
-        else:
-            self.image = self.placeholder_base
         # Cooldown once dash has ended
         if not self.dash_ready and not self.is_dashing:
             self.dash_cd_frame_count += 1
             if self.dash_cd_frame_count >= self.dash_cd_max_frames:
                 self.dash_cd_frame_count = 0
                 self.dash_ready = True
+
+        # TODO: fix
+        if not self.is_dashing and not self.is_blocking:
+            self.image = self.placeholder_base
+
         # Edge detection
         if self.rect.top <= 0: self.rect.top = 0
         if self.rect.bottom >= WINDOW_HEIGHT: self.rect.bottom = WINDOW_HEIGHT
@@ -224,19 +226,16 @@ while Running:
     ## --- CONSOLE INPUT --- ##
     x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
 
-    # Dash
-    if B_DASH.is_toggled() and not Player.is_blocking: # can't dash while blocking
-        Player.start_dash()
-
     # Block
-    if not Player.is_dashing: # can't block while dashing
-        if B_SHIELD.read() == 0 and Player.block_ready:
-            Player.start_block() # starts blocking
-        elif B_SHIELD.read() == 0 and Player.is_blocking:
-            pass # player is already blocking
-        elif B_SHIELD.read() == 1 and Player.is_blocking:
-            Player.stop_block() # prematurely stop blocking
-        else: pass
+    if B_SHIELD.read() == 0: # reads 0 when pressed
+        if not Player.is_dashing:
+            Player.start_block() # attempt to start block
+    if B_SHIELD.read() == 1 and Player.is_blocking:
+        Player.end_block()
+
+    # Dash
+    if B_DASH.is_toggled():
+        Player.start_dash()
 
     # Regular movement
     if not Player.is_dashing and not Player.is_blocking:
