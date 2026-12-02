@@ -9,6 +9,7 @@ from sys import exit
 import pygame
 from pathlib import Path
 from pynnacle_nexus import *
+import random
 
 # =========================================================================
 # CONSTANTS
@@ -203,6 +204,10 @@ pygame.display.set_caption("Untitled Game")
 clock = pygame.Clock()
 Characters = pygame.sprite.Group()
 
+## --- FONT -- ##
+font = pygame.font.SysFont("arial", 20) #or versansmono font?
+
+
 ## --- PLAYER CHARACTER --- ##
 Player = Player(
     IMAGES_DIR / 'stick figure.png',
@@ -210,8 +215,85 @@ Player = Player(
     (640, 360)
 )
 Characters.add(Player)
+player_hp = 5.0   # 5 hearts total (zombies deal 0.5 damage) (hp - health points)
+
+## --- GAMER TIMER --- ##
+invuln_timer = 0.0        # Not instant death when touch zombie
+INVULN_DURATION = 1.0
 
 Running = True
+
+## --- ZOMBIES MOVEMENT --- ##
+class Zombie(pygame.sprite.Sprite):
+    def __init__(self, image_path, zombie_type, pos):
+        super().__init__()
+        self.image = pygame.image.load(image_path).convert_alpha()
+        self.image = pygame.transform.scale(self.image, (100, 100))
+        self.rect = self.image.get_frect(center=pos)
+        self.type = zombie_type
+
+        # Stats for zombies
+        if zombie_type == "punchy":
+            self.hp = 3                #how many hits
+            self.speed = 130
+        elif zombie_type == "longy":
+            self.hp = 2
+            self.speed = 45    # Slow / mostly stationary
+        elif zombie_type == "dashy":
+            self.hp = 2
+            self.speed = 260   # Fast
+
+    def move_towards_player(self, player_rect, dt):
+        if self.rect.centerx < player_rect.centerx:
+            self.rect.centerx += self.speed * dt
+        elif self.rect.centerx > player_rect.centerx:
+            self.rect.centerx -= self.speed * dt
+
+        if self.rect.centery < player_rect.centery:
+            self.rect.centery += self.speed * dt
+        elif self.rect.centery > player_rect.centery:
+            self.rect.centery -= self.speed * dt
+
+
+# --- SPRITE GROUPS & TIMERS ---
+zombies = pygame.sprite.Group()
+
+spawn_timer = 0.0
+spawn_interval = 2.0      # Spawns a zombie every 2 seconds
+
+#---ENDING---
+# Game Timer & State
+game_timer = 15.0        # 5 minutes = 300 seconds (change to 15.0 for quick testing)
+game_state = "PLAYING"    # "PLAYING", "WIN", or "LOSE"
+
+def spawn_zombie():
+    edge = random.choice(["top", "bottom", "left", "right"]) #start from the edge and randomly appears
+    if edge == "top":
+        position = (random.randint(0, WINDOW_WIDTH), -50) #random.randint - random integer
+    elif edge == "bottom":
+        position = (random.randint(0, WINDOW_WIDTH), WINDOW_HEIGHT + 50)
+    elif edge == "left":
+        position = (-50, random.randint(0, WINDOW_HEIGHT))
+    else:
+        position = (WINDOW_WIDTH + 50, random.randint(0, WINDOW_HEIGHT))
+
+#Punchy is most common (60%), Longy (25%), Dashy least common (15%)
+    chance = random.randint(1, 100)
+
+    if chance <= 60:  # 1 to 60 = 60% chance
+        z_type = "punchy"
+    elif chance <= 85:  # 61 to 85 = 25% chance
+        z_type = "longy"
+    else:  # 86 to 100 = 15% chance
+        z_type = "dashy"
+
+    if z_type == "punchy":
+        img_path = IMAGES_DIR / "punchy.png"
+    elif z_type == "longy":
+        img_path = IMAGES_DIR / "longy.png"
+    else:
+        img_path = IMAGES_DIR / "dashy.png"
+        zombies.add(Zombie(img_path, z_type, position))
 
 # =========================================================================
 # GAME LOOP
@@ -253,6 +335,37 @@ while Running:
         else: Player.facing_y = 0
         # Ensures player only moves regularly if not dashing or blocking
         Player.move()
+
+## --- GAMER TIMER AND ENDING --- ##
+        if game_state == "PLAYING":
+            # Update Rune Timer (Win Condition)
+            game_timer -= dt
+            if game_timer <= 0:
+                game_timer = 0
+                game_state = "WIN"
+
+        main_character_rect.clamp_ip(window.get_rect())
+
+        spawn_timer += dt
+        if spawn_timer >= spawn_interval:
+            spawn_timer = 0.0
+            spawn_zombie()
+
+        # Update Zombies
+        zombies.update(main_character_rect, dt)
+
+        # Zombie Collision & Damage (Lose Condition)
+        if invuln_timer > 0:
+            invuln_timer -= dt
+
+        for zombie in zombies:
+            if main_character_rect.colliderect(zombie.rect) and invuln_timer <= 0:
+                player_hp -= 0.5
+                invuln_timer = INVULN_DURATION
+                if player_hp <= 0:
+                    player_hp = 0
+                    game_state = "LOSE"
+                break
 
     ## --- DRAWING --- ##
     window.fill((255, 255, 255))
