@@ -2,7 +2,7 @@
 Program Name:
 Programmer/s: Caylie del Rosario, Soph Kawada, Abri Wisco, Sam Zantua
 
-Description: TODO: fix
+Description: TODO: fix game
 """
 
 from sys import exit
