@@ -344,7 +344,7 @@ while Running:
                 game_timer = 0
                 game_state = "WIN"
 
-        main_character_rect.clamp_ip(window.get_rect())
+        self.rect.clamp_ip(window.get_rect())
 
         spawn_timer += dt
         if spawn_timer >= spawn_interval:
@@ -352,14 +352,14 @@ while Running:
             spawn_zombie()
 
         # Update Zombies
-        zombies.update(main_character_rect, dt)
+        zombies.update(self.rect, dt)
 
         # Zombie Collision & Damage (Lose Condition)
         if invuln_timer > 0:
             invuln_timer -= dt
 
         for zombie in zombies:
-            if main_character_rect.colliderect(zombie.rect) and invuln_timer <= 0:
+            if self.rect.colliderect(zombie.rect) and invuln_timer <= 0:
                 player_hp -= 0.5
                 invuln_timer = INVULN_DURATION
                 if player_hp <= 0:
