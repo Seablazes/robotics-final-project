@@ -344,7 +344,7 @@ while Running:
                 game_timer = 0
                 game_state = "WIN"
 
-        self.rect.clamp_ip(window.get_rect())
+        Player.rect.clamp_ip(window.get_rect())
 
         spawn_timer += dt
         if spawn_timer >= spawn_interval:
@@ -352,14 +352,14 @@ while Running:
             spawn_zombie()
 
         # Update Zombies
-        zombies.update(self.rect, dt)
+        zombies.update(Player.rect, dt)
 
         # Zombie Collision & Damage (Lose Condition)
         if invuln_timer > 0:
             invuln_timer -= dt
 
         for zombie in zombies:
-            if self.rect.colliderect(zombie.rect) and invuln_timer <= 0:
+            if Player.rect.colliderect(zombie.rect) and invuln_timer <= 0:
                 player_hp -= 0.5
                 invuln_timer = INVULN_DURATION
                 if player_hp <= 0:
@@ -369,6 +369,25 @@ while Running:
 
     ## --- DRAWING --- ##
     window.fill((255, 255, 255))
+    if game_state == "PLAYING":
+        window.blit(Player.image, Player.rect)
+        zombies.draw(window)
+
+        # Draw Rune Timer (Top Center)
+        minutes = int(game_timer // 60)
+        seconds = int(game_timer % 60)
+        timer_surface = font.render("Charm School - Time Left: " + str(minutes) + ":" + str(seconds) + " | Hearts: " + str(player_hp), True,(10,52,99),(255,255,255))
+        window.blit(timer_surface, (20, 20))
+
+    elif game_state == "WIN":
+        win_surface = font.render("YOU WIN! RUNE UNLOCKED!", True, (34, 139, 34))
+        win_rect = win_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
+        window.blit(win_surface, win_rect)
+
+    elif game_state == "LOSE":
+        lose_surface = font.render("YOU LOSE! GAME OVER", True, (180, 30, 30))
+        lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
+        window.blit(lose_surface, lose_rect)
 
     Characters.update()
     Characters.draw(window)
