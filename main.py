@@ -71,8 +71,9 @@ class Character(pygame.sprite.Sprite):
         self.image = pygame.transform.scale(self.image, img_scale)
         # Position rectangle at initial center location
         self.rect = self.image.get_frect(center=initial_center)
+
         # Game stats
-        self.max_hp = 5        # maximum health stat
+        self.max_hp = 5.0      # maximum health stat
         self.hp = self.max_hp  # health remaining
         self.atk = 1           # damage dealt per attack
         self.speed = 100       # pixels moved per second
@@ -88,9 +89,11 @@ class Player(Character):
         self.placeholder_shield = pygame.image.load(IMAGES_DIR / "placeholder shield.png").convert_alpha()
         self.placeholder_shield = pygame.transform.scale(self.placeholder_shield, (80, 80))
         self.image = self.placeholder_base
+        self.rect = self.image.get_frect(center=initial_center)
 
         # Game stats
         self.speed = 200
+
 
         # Positioning
         self.facing_y = 0  # 1 is DOWN, -1 is UP
@@ -138,11 +141,11 @@ class Player(Character):
                 self.is_dashing = True  # For update function
 
     # Regular movement functions
-    def move(self):
+    def move(self, dt):
         self.rect.x += self.speed * self.facing_x * dt
         self.rect.y += self.speed * self.facing_y * dt
 
-    def update(self):
+    def update(self, dt):
         # Block
         if self.is_blocking:
             self.image = self.placeholder_shield
@@ -185,43 +188,13 @@ class Player(Character):
         if not self.is_dashing and not self.is_blocking:
             self.image = self.placeholder_base
 
+        self.rect.clamp_ip(window.get_rect())
+
         # Edge detection
         if self.rect.top <= 0: self.rect.top = 0
         if self.rect.bottom >= WINDOW_HEIGHT: self.rect.bottom = WINDOW_HEIGHT
         if self.rect.left <= 0: self.rect.left = 0
         if self.rect.right >= WINDOW_WIDTH: self.rect.right = WINDOW_WIDTH
-
-# =========================================================================
-# INITIALIZATION
-# =========================================================================
-pygame.init()
-
-## --- DISPLAY SURFACE --- ##
-window = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
-pygame.display.set_caption("Untitled Game")
-
-## -- GAME VARIABLES -- ##
-clock = pygame.Clock()
-Characters = pygame.sprite.Group()
-
-## --- FONT -- ##
-font = pygame.font.SysFont("arial", 20) #or versansmono font?
-
-
-## --- PLAYER CHARACTER --- ##
-Player = Player(
-    IMAGES_DIR / 'stick figure.png',
-    1,
-    (640, 360)
-)
-Characters.add(Player)
-player_hp = 5.0   # 5 hearts total (zombies deal 0.5 damage) (hp - health points)
-
-## --- GAMER TIMER --- ##
-invuln_timer = 0.0        # Not instant death when touch zombie
-INVULN_DURATION = 1.0
-
-Running = True
 
 ## --- ZOMBIES MOVEMENT --- ##
 class Zombie(pygame.sprite.Sprite):
@@ -254,18 +227,48 @@ class Zombie(pygame.sprite.Sprite):
         elif self.rect.centery > player_rect.centery:
             self.rect.centery -= self.speed * dt
 
+    def update(self, player_rect, dt):
+        self.move_towards_player(player_rect, dt)
 
-# --- SPRITE GROUPS & TIMERS ---
+# =========================================================================
+# INITIALIZATION
+# =========================================================================
+pygame.init()
+
+## --- DISPLAY SURFACE --- ##
+window = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
+pygame.display.set_caption("Untitled Game")
+
+## -- GAME VARIABLES -- ##
+clock = pygame.Clock()
+Characters = pygame.sprite.Group()
+
+## --- FONT -- ##
+font = pygame.font.SysFont("arial", 20) #or versansmono font?
+
+
+## --- PLAYER CHARACTER --- ##
+Player = Player(
+    IMAGES_DIR / 'stick figure.png',
+    1,
+    (640, 360)
+)
 zombies = pygame.sprite.Group()
+Characters.add(Player)
+player_hp = 5.0   # 5 hearts total (zombies deal 0.5 damage) (hp - health points)
 
+## --- GAMER TIMER --- ##
+invuln_timer = 0.0        # Not instant death when touch zombie
+INVULN_DURATION = 1.0
+## --- SPAWN TIMERS --- ##
 spawn_timer = 0.0
 spawn_interval = 2.0      # Spawns a zombie every 2 seconds
+# Game Timer & State
+game_timer = 15.0         # 5 minutes = 300 seconds (change to 15.0 for quick testing)
+game_state = "PLAYING"    # "PLAYING", "WIN", or "LOSE"
+Running = True
 
 #---ENDING---
-# Game Timer & State
-game_timer = 15.0        # 5 minutes = 300 seconds (change to 15.0 for quick testing)
-game_state = "PLAYING"    # "PLAYING", "WIN", or "LOSE"
-
 def spawn_zombie():
     edge = random.choice(["top", "bottom", "left", "right"]) #start from the edge and randomly appears
     if edge == "top":
@@ -293,7 +296,7 @@ def spawn_zombie():
         img_path = IMAGES_DIR / "longy.png"
     else:
         img_path = IMAGES_DIR / "dashy.png"
-        zombies.add(Zombie(img_path, z_type, position))
+    zombies.add(Zombie(img_path, z_type, position))
 
 # =========================================================================
 # GAME LOOP
@@ -306,69 +309,70 @@ while Running:
         if event.type == pygame.QUIT: Running = False
 
     ## --- CONSOLE INPUT --- ##
-    x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
+    if game_state == "PLAYING":
+        x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
 
     # Block
-    if B_SHIELD.read() == 0: # reads 0 when pressed
-        if not Player.is_dashing:
-            Player.start_block() # attempt to start block
-    if B_SHIELD.read() == 1 and Player.is_blocking:
-        Player.end_block()
+        if B_SHIELD.read() == 0: # reads 0 when pressed
+            if not Player.is_dashing:
+                Player.start_block() # attempt to start block
+        if B_SHIELD.read() == 1 and Player.is_blocking:
+            Player.end_block()
 
     # Dash
-    if B_DASH.is_toggled():
-        Player.start_dash()
+        if B_DASH.is_toggled():
+            Player.start_dash()
 
-    # Regular movement
-    if not Player.is_dashing and not Player.is_blocking:
-        # Face right/left (higher x_move = left)
-        if not(x_move > LEFT_THRESHOLD or x_move < RIGHT_THRESHOLD):
-            Player.facing_x = 0
-        elif x_move > LEFT_THRESHOLD: Player.facing_x = LEFT
-        elif x_move < RIGHT_THRESHOLD: Player.facing_x = RIGHT
-        else: Player.facing_x = 0
-        # Face up/down (higher y_move = up)
-        if not(y_move < UP_THRESHOLD or y_move > DOWN_THRESHOLD):
-            Player.facing_y = 0
-        elif y_move < DOWN_THRESHOLD: Player.facing_y = DOWN
-        elif y_move > UP_THRESHOLD: Player.facing_y = UP
-        else: Player.facing_y = 0
-        # Ensures player only moves regularly if not dashing or blocking
-        Player.move()
+        # Regular movement
+        if not Player.is_dashing and not Player.is_blocking:
+            # Face right/left (higher x_move = left)
+            if not(x_move > LEFT_THRESHOLD or x_move < RIGHT_THRESHOLD):
+                Player.facing_x = 0
+            elif x_move > LEFT_THRESHOLD: Player.facing_x = LEFT
+            elif x_move < RIGHT_THRESHOLD: Player.facing_x = RIGHT
+            else: Player.facing_x = 0
+            # Face up/down (higher y_move = up)
+            if not(y_move < UP_THRESHOLD or y_move > DOWN_THRESHOLD):
+                Player.facing_y = 0
+            elif y_move < DOWN_THRESHOLD: Player.facing_y = DOWN
+            elif y_move > UP_THRESHOLD: Player.facing_y = UP
+            else: Player.facing_y = 0
+            # Ensures player only moves regularly if not dashing or blocking
+            Player.move(dt)
 
 ## --- GAMER TIMER AND ENDING --- ##
-        if game_state == "PLAYING":
-            # Update Rune Timer (Win Condition)
-            game_timer -= dt
-            if game_timer <= 0:
-                game_timer = 0
-                game_state = "WIN"
 
-        Player.rect.clamp_ip(window.get_rect())
+        #Update Rune Timer (Win Condition)
+        game_timer -= dt
+        if game_timer <= 0:
+         game_timer = 0
+         game_state = "WIN"
 
         spawn_timer += dt
         if spawn_timer >= spawn_interval:
-            spawn_timer = 0.0
-            spawn_zombie()
+         spawn_timer = 0.0
+         spawn_zombie()
 
-        # Update Zombies
-        zombies.update(Player.rect, dt)
+    # Update Zombies
+    Characters.update(dt)
+    zombies.update(Player.rect, dt)
 
-        # Zombie Collision & Damage (Lose Condition)
-        if invuln_timer > 0:
-            invuln_timer -= dt
+    # Zombie Collision & Damage (Lose Condition)
+    if invuln_timer > 0:
+        invuln_timer -= dt
 
-        for zombie in zombies:
-            if Player.rect.colliderect(zombie.rect) and invuln_timer <= 0:
-                player_hp -= 0.5
+    for zombie in zombies:
+            if Player.rect.colliderect(zombie.rect) and invuln_timer <= 0 and not Player.is_blocking:
+                Player.hp -= 0.5
                 invuln_timer = INVULN_DURATION
-                if player_hp <= 0:
-                    player_hp = 0
+                if Player.hp <= 0:
+                    Player.hp = 0
                     game_state = "LOSE"
                 break
 
     ## --- DRAWING --- ##
     window.fill((255, 255, 255))
+
     if game_state == "PLAYING":
         window.blit(Player.image, Player.rect)
         zombies.draw(window)
@@ -376,7 +380,7 @@ while Running:
         # Draw Rune Timer (Top Center)
         minutes = int(game_timer // 60)
         seconds = int(game_timer % 60)
-        timer_surface = font.render("Charm School - Time Left: " + str(minutes) + ":" + str(seconds) + " | Hearts: " + str(player_hp), True,(10,52,99),(255,255,255))
+        timer_surface = font.render("Charm School - Time Left: " + str(minutes) + ":" + str(seconds) + " | Hearts: " + str(Player.hp), True,(10,52,99),(255,255,255))
         window.blit(timer_surface, (20, 20))
 
     elif game_state == "WIN":
@@ -389,8 +393,6 @@ while Running:
         lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
         window.blit(lose_surface, lose_rect)
 
-    Characters.update()
-    Characters.draw(window)
     pygame.display.update()
 
 # =========================================================================
