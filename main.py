@@ -492,52 +492,52 @@ while Running:
             # Ensures player only moves regularly if not dashing or blocking
             Player.move()
 
-    ## --- UPDATES --- ##
-    Player.update()
-    Zombies.update(Player.rect)
-    Projectiles.update()
+        ## --- UPDATES --- ##
+        Player.update()
+        Zombies.update(Player.rect)
+        Projectiles.update()
 
-    # Spawn New Zombies
-    spawn_timer += dt
-    if spawn_timer >= spawn_interval:
-        spawn_timer = 0.0
-        spawn_zombie()
+        # Spawn New Zombies
+        spawn_timer += dt
+        if spawn_timer >= spawn_interval:
+            spawn_timer = 0.0
+            spawn_zombie()
 
-    # Projectiles Do Damage
-    for projectile in Projectiles:
-        if projectile.projectile_type == "Fireball":
-            if Player.rect.colliderect(projectile.rect):
-                if invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
-                    Player.hp -= 0.5
+        # Projectiles Do Damage
+        for projectile in Projectiles:
+            if projectile.projectile_type == "Fireball":
+                if Player.rect.colliderect(projectile.rect):
+                    if invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
+                        Player.hp -= 0.5
+                        invulnerable_timer = INVULNERABILITY_DURATION
+                    projectile.die()
+
+        # Zombies Attack
+        for zombie in Zombies:
+            if zombie.type == "punchy":
+                if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
+                    zombie.attack(Player.rect)  # zombie attempts to attack.
+                    invulnerable_timer = INVULNERABILITY_DURATION  # TODO: make it so that it only starts whenever player is hit
+            elif zombie.type == "longy":
+                # Longy always tries to attack regardless of player distance
+                zombie.attack(Player.rect)
+            elif zombie.type == "dashy":
+                if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
+                    zombie.attack(Player.rect)  # zombie attempts to attack.
                     invulnerable_timer = INVULNERABILITY_DURATION
-                projectile.die()
+            # Check if player lost
+            if Player.hp <= 0 and game_state != "WIN":
+                Player.hp = 0
+                game_state = "LOSE"
+                break
 
-    # Zombies Attack
-    for zombie in Zombies:
-        if zombie.type == "punchy":
-            if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
-                zombie.attack(Player.rect)  # zombie attempts to attack.
-                invulnerable_timer = INVULNERABILITY_DURATION  # TODO: make it so that it only starts whenever player is hit
-        elif zombie.type == "longy":
-            # Longy always tries to attack regardless of player distance
-            zombie.attack(Player.rect)
-        elif zombie.type == "dashy":
-            if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
-                zombie.attack(Player.rect)  # zombie attempts to attack.
-                invulnerable_timer = INVULNERABILITY_DURATION
-        # Check if player lost
-        if Player.hp <= 0:
-            Player.hp = 0
-            game_state = "LOSE"
-            break
-
-    # Update Timers
-    if invulnerable_timer > 0:
-        invulnerable_timer -= dt
-    game_timer -= dt
-    if game_timer <= 0 and game_state != "LOSE":
-        game_timer = 0
-        game_state = "WIN"
+        # Update Timers
+        if invulnerable_timer > 0:
+            invulnerable_timer -= dt
+        game_timer -= dt
+        if game_timer <= 0 and game_state != "LOSE":
+            game_timer = 0
+            game_state = "WIN"
 
     ## --- DRAWING --- ##
     window.fill((255, 255, 255))
