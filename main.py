@@ -22,6 +22,7 @@ MAX_FPS = 60
 BASE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = BASE_DIR / 'assets'
 IMAGES_DIR = BASE_DIR / 'assets' / 'images'
+PLAYER_SPRITES = IMAGES_DIR / "Cass"
 
 ## --- PINNACLE NEXUS --- ##
 JOYSTICK_X = AnalogInput(A4)
@@ -66,6 +67,19 @@ ZOMBIE_MAX_CD_FRAMES = 120
 INVULNERABILITY_DURATION = 1.0 # invulnerability after being attacked
 FIREBALL_SPEED = 100 # movement speed of Longy's projectiles
 
+## --- ANIMATION --- ##
+# Creates an animation in the form of a list.
+def load_sprites(folder_path, file_prefix, number, scale=0.4):
+    images = []
+    for i in range(0, number):
+        img = pygame.image.load(folder_path / f"{file_prefix}_{i}.png")
+        img = img.convert_alpha()
+        img = pygame.transform.scale(img, (img.width * scale, img.height * scale))
+        images.append(img)
+    return images
+    # The first item is a nested list containing the images.
+    # The second item is a float, determines animation frames per second.
+
 # =========================================================================
 # CLASSES
 # =========================================================================
@@ -79,21 +93,28 @@ class Player(pygame.sprite.Sprite):
         self.atk = 1  # damage dealt per attack
         self.speed = 100  # pixels moved per second
 
-        # Placeholders for images, really basic right now
-        self.placeholder_base = pygame.image.load(IMAGES_DIR / "stick figure.png").convert_alpha()
-        self.placeholder_base = pygame.transform.scale(self.placeholder_base, (80, 80))
-        self.placeholder_dash = pygame.image.load(IMAGES_DIR / "placeholder dash.png").convert_alpha()
-        self.placeholder_dash = pygame.transform.scale(self.placeholder_dash, (80, 80))
-        self.placeholder_shield = pygame.image.load(IMAGES_DIR / "placeholder shield.png").convert_alpha()
-        self.placeholder_shield = pygame.transform.scale(self.placeholder_shield, (80, 80))
-        self.image = self.placeholder_base
-        self.rect = self.image.get_frect(center=initial_center)
+        # Load base animations
+        self.anim_run_right = load_sprites(PLAYER_SPRITES / "move", "side", 3)
+        self.anim_run_front = load_sprites(PLAYER_SPRITES / "move", "front", 3)
+        self.anim_idle = load_sprites(PLAYER_SPRITES / "idle", "idle", 2)
+        self.anim_shield = load_sprites(PLAYER_SPRITES / "shield", "shield", 3)
+        # Initialize flipped animations
+        self.anim_run_left = []
+        for frame in self.anim_run_right:
+            self.anim_run_left.append(pygame.transform.flip(frame, True, False))
 
-        # Movement speed
-        self.speed = 200
+        # Load current animation
+        self.anim_current = self.anim_idle
+        self.anim_index = 0  # tracker for current image
+        self.anim_rate = 0.15 # set initial animation frame rate
+        self.image = self.anim_current[self.anim_index]  # set initial image
+
         # Positioning
+        self.rect = self.image.get_frect(center=initial_center)
         self.facing_y = 0  # 1 is DOWN, -1 is UP
         self.facing_x = 0  # 1 is RIGHT, -1 is LEFT
+        self.speed = 200
+
         # Dash
         self.dash_ready = True
         self.is_dashing = False
@@ -102,6 +123,7 @@ class Player(pygame.sprite.Sprite):
         self.dash_frame_counter = 0
         self.dash_cd_frame_count = 0
         self.dash_cd_max_frames = 30
+
         # Block
         self.block_ready = True
         self.is_blocking = False
@@ -109,13 +131,21 @@ class Player(pygame.sprite.Sprite):
         self.block_cd_frame_count = 0
         self.block_cd_max_frames = 0
 
+    # Change animations
+    def change_animation(self, target, rate=0.3):
+        self.anim_current = target
+        self.anim_rate = rate
+        self.anim_index = 0
+
     # starts and ends block
     def start_block(self):
         if self.block_ready and not self.is_dashing:
+            self.change_animation(self.anim_shield)
             self.is_blocking = True
             self.block_ready = False
     def end_block(self):
         if self.is_blocking:
+            self.change_animation(self.anim_idle)
             self.is_blocking = False
             self.block_cd_max_frames = self.blocking_frame_count * 2
             self.blocking_frame_count = 0
@@ -136,9 +166,14 @@ class Player(pygame.sprite.Sprite):
         self.rect.y += self.speed * self.facing_y * dt
 
     def update(self):
+        # Animate current thing
+        self.anim_index += self.anim_rate
+        if self.anim_index >= len(self.anim_current):
+            self.anim_index = 0
+        self.image = self.anim_current[int(self.anim_index)]
+
         # Block
         if self.is_blocking:
-            self.image = self.placeholder_shield
             self.blocking_frame_count += 1
             if self.blocking_frame_count >= PLAYER_MAX_BLOCKING_FRAMES:
                 self.end_block()
@@ -153,8 +188,6 @@ class Player(pygame.sprite.Sprite):
 
         # Dash
         if self.is_dashing:
-            # Change sprite TODO: proper animation here
-            self.image = self.placeholder_dash
             # Move in the correct direction
             if self.dash_direction[0] != 0: # move left/right
                 self.rect.x += self.dash_speed * self.dash_direction[0] * dt
@@ -173,9 +206,7 @@ class Player(pygame.sprite.Sprite):
                 self.dash_cd_frame_count = 0
                 self.dash_ready = True
 
-        # TODO: fix
-        if not self.is_dashing and not self.is_blocking:
-            self.image = self.placeholder_base
+        # TODO: idle animation
 
         self.rect.clamp_ip(window.get_rect()) # Edge detection
 
@@ -262,14 +293,10 @@ class Zombie(pygame.sprite.Sprite):
             self.move_towards_player(player_rect)
         elif self.type == "longy":
             # moves into view
-            if self.rect.centerx <= 100:
-                self.rect.centerx += self.speed * dt
-            elif self.rect.centerx >= WINDOW_WIDTH - 100:
-                self.rect.centerx -= self.speed * dt
-            if self.rect.centery <= 100:
-                self.rect.centery += self.speed * dt
-            elif self.rect.centery >= WINDOW_HEIGHT - 100:
-                self.rect.centery -= self.speed * dt
+            if self.rect.centerx <= 100: self.rect.centerx += self.speed * dt
+            elif self.rect.centerx >= WINDOW_WIDTH - 100: self.rect.centerx -= self.speed * dt
+            if self.rect.centery <= 100: self.rect.centery += self.speed * dt
+            elif self.rect.centery >= WINDOW_HEIGHT - 100: self.rect.centery -= self.speed * dt
             # has a small chance of moving towards the player
             if random.randint(0, 3) == 3:
                 self.move_towards_player(player_rect)
@@ -321,18 +348,16 @@ pygame.init()
 window = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
 pygame.display.set_caption("Untitled Game")
 
-## -- GAME VARIABLES -- ##
-clock = pygame.Clock()
-
 ## --- FONT -- ##
 font = pygame.font.SysFont("arial", 20)
 
-## --- PLAYER CHARACTER AND SPRITE GROUPS --- ##
+## --- SPRITES --- ##
 Player = Player((640, 360))
 Zombies = pygame.sprite.Group()
 Projectiles = pygame.sprite.Group()
 
 ## --- GAME TIMERS --- ##
+clock = pygame.Clock()
 invulnerable_timer = 0.0  # Not instant death when touch zombie
 spawn_timer = 0.0
 spawn_interval = 2.0      # Spawns a zombie every 2 seconds
@@ -376,29 +401,56 @@ while Running:
 
     if game_state == "PLAYING":
         x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
+
         # Block
         if B_SHIELD.read() == 0: # reads 0 when pressed
             if not Player.is_dashing:
                 Player.start_block() # attempt to start block
         if B_SHIELD.read() == 1 and Player.is_blocking:
             Player.end_block()
+
         # Dash
         if B_DASH.is_toggled():
             Player.start_dash()
+
         # Regular movement
         if not Player.is_dashing and not Player.is_blocking:
+            initial_direction = (Player.facing_x, Player.facing_y)
             # Face right/left (higher x_move = left)
-            if not(x_move > LEFT_THRESHOLD or x_move < RIGHT_THRESHOLD):
-                Player.facing_x = 0
+            x_tilted = (x_move > LEFT_THRESHOLD or x_move < RIGHT_THRESHOLD)
+            if not x_tilted: Player.facing_x = 0
             elif x_move > LEFT_THRESHOLD: Player.facing_x = LEFT
             elif x_move < RIGHT_THRESHOLD: Player.facing_x = RIGHT
             else: Player.facing_x = 0
             # Face up/down (higher y_move = up)
-            if not(y_move < UP_THRESHOLD or y_move > DOWN_THRESHOLD):
-                Player.facing_y = 0
+            y_tilted = (y_move < UP_THRESHOLD or y_move > DOWN_THRESHOLD)
+            if not y_tilted: Player.facing_y = 0
             elif y_move < DOWN_THRESHOLD: Player.facing_y = DOWN
             elif y_move > UP_THRESHOLD: Player.facing_y = UP
             else: Player.facing_y = 0
+
+            # Did direction change?
+            x_direction_changed = Player.facing_x != initial_direction[0]
+            y_direction_changed = Player.facing_y != initial_direction[1]
+            direction_changed = x_direction_changed or y_direction_changed
+
+            # If x-direction changed, change animation
+            if x_tilted and x_direction_changed:
+                if Player.facing_x == RIGHT:
+                    Player.change_animation(Player.anim_run_right)
+                elif Player.facing_x == LEFT:
+                    Player.change_animation(Player.anim_run_left)
+            # If y-direction changed, change animation
+            elif not x_tilted and y_tilted and y_direction_changed:
+                if Player.facing_y == DOWN:
+                    Player.change_animation(Player.anim_run_front)
+                elif Player.facing_y == UP:
+                    Player.change_animation(Player.anim_run_right)
+                else:
+                    Player.change_animation(Player.anim_idle)
+            # Set idle animation if not moving
+            if direction_changed and Player.facing_x == 0 and Player.facing_y == 0:
+                Player.change_animation(Player.anim_idle)
             # Ensures player only moves regularly if not dashing or blocking
             Player.move()
 
@@ -408,10 +460,11 @@ while Running:
     Projectiles.update()
 
     # Spawn New Zombies
-    spawn_timer += dt
+    # TODO: when done testing animations, bring back zombies
+    """spawn_timer += dt
     if spawn_timer >= spawn_interval:
         spawn_timer = 0.0
-        spawn_zombie()
+        spawn_zombie()"""
 
     # Projectiles Do Damage
     for projectile in Projectiles:
