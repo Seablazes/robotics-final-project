@@ -360,7 +360,7 @@ def spawn_zombie():
         img_path = IMAGES_DIR / "longy.png"
     else:  # 86 to 100 = 15% chance
         z_type = "dashy"
-        img_path = IMAGES_DIR / "dashy.png
+        img_path = IMAGES_DIR / "dashy.png"
 
     Zombies.add(Zombie(img_path, z_type, position))
 
