@@ -63,27 +63,32 @@ RIGHT = 1 # towards WINDOW_WIDTH
 ## --- GAME CONSTANTS --- ##
 PLAYER_MAX_BLOCKING_FRAMES = 60
 PLAYER_MAX_DASHING_FRAMES = 10
+PLAYER_MELEE_DURATION = 10
 ZOMBIE_MAX_CD_FRAMES = 120
 INVULNERABILITY_DURATION = 1.0 # invulnerability after being attacked
 FIREBALL_SPEED = 100 # movement speed of Longy's projectiles
 
-## --- ANIMATION --- ##
-# Creates an animation in the form of a list.
-def load_sprites(folder_path, file_prefix, number, scale=0.4):
-    images = []
-    for i in range(0, number):
-        img = pygame.image.load(folder_path / f"{file_prefix}_{i}.png")
-        img = img.convert_alpha()
-        img = pygame.transform.scale(img, (img.width * scale, img.height * scale))
-        images.append(img)
-    return images
-    # The first item is a nested list containing the images.
-    # The second item is a float, determines animation frames per second.
-
 # =========================================================================
 # CLASSES
 # =========================================================================
-## --- PLAYER FUNCTIONS --- ##
+## --- ANIMATION --- ##
+class Animation(object):
+    def __init__(self, folder, prefix, n, rate, scale=0.4):
+        # <Animation>.frames returns the images in an animation/spritesheet
+        self.frames = []
+        for i in range(0, n):
+            img = pygame.image.load(folder / f"{prefix}_{i}.png").convert_alpha()
+            img = pygame.transform.scale(img, (img.width * scale, img.height * scale))
+            self.frames.append(img)
+        # <Animation>.rate is used for animation timing
+        self.rate = rate
+    def flip_frames(self):
+        flipped = []
+        for frame in self.frames:
+            flipped.append(pygame.transform.flip(frame, True, False))
+        self.frames = flipped
+
+## --- PLAYER --- ##
 class Player(pygame.sprite.Sprite):
     def __init__(self, initial_center):
         super().__init__()
@@ -94,19 +99,18 @@ class Player(pygame.sprite.Sprite):
         self.speed = 100  # pixels moved per second
 
         # Load base animations
-        self.anim_run_right = load_sprites(PLAYER_SPRITES / "move", "side", 3)
-        self.anim_run_front = load_sprites(PLAYER_SPRITES / "move", "front", 3)
-        self.anim_idle = load_sprites(PLAYER_SPRITES / "idle", "idle", 2)
-        self.anim_shield = load_sprites(PLAYER_SPRITES / "shield", "shield", 3)
-        # Initialize flipped animations
-        self.anim_run_left = []
-        for frame in self.anim_run_right:
-            self.anim_run_left.append(pygame.transform.flip(frame, True, False))
+        self.anim_run_right = Animation(PLAYER_SPRITES / "move", "side", 3, 0.3)
+        self.anim_run_left = Animation(PLAYER_SPRITES / "move", "side", 3, 0.3)
+        self.anim_run_left.flip_frames()
+        self.anim_run_front = Animation(PLAYER_SPRITES / "move", "front", 3, 0.3)
+        self.anim_idle = Animation(PLAYER_SPRITES / "idle", "idle", 2, 0.15)
+        self.anim_shield = Animation(PLAYER_SPRITES / "shield", "shield", 3, 0.3)
+        self.anim_melee = Animation(PLAYER_SPRITES / "melee", "melee", 5, 0.5)
 
-        # Load current animation
-        self.anim_current = self.anim_idle
+        # Initial animation
+        self.anim_current = self.anim_idle.frames
         self.anim_index = 0  # tracker for current image
-        self.anim_rate = 0.15 # set initial animation frame rate
+        self.anim_rate = self.anim_idle.rate # set initial animation frame rate
         self.image = self.anim_current[self.anim_index]  # set initial image
 
         # Positioning
@@ -115,10 +119,17 @@ class Player(pygame.sprite.Sprite):
         self.facing_x = 0  # 1 is RIGHT, -1 is LEFT
         self.speed = 200
 
+        # Attacks
+        self.melee_ready = True
+        self.melee_frame_counter = 0
+        self.is_melee_attacking = False # used for both ranged and melee
+        # rectangle slightly larger than player for melee attack range
+        self.melee_range_box = pygame.Rect(self.rect.centerx, self.rect.centery, 210, 210)
+
         # Dash
         self.dash_ready = True
         self.is_dashing = False
-        self.dash_speed = 400
+        self.dash_speed = 500
         self.dash_direction = (0,0)
         self.dash_frame_counter = 0
         self.dash_cd_frame_count = 0
@@ -132,12 +143,19 @@ class Player(pygame.sprite.Sprite):
         self.block_cd_max_frames = 0
 
     # Change animations
-    def change_animation(self, target, rate=0.3):
-        self.anim_current = target
-        self.anim_rate = rate
+    def change_animation(self, target : Animation):
+        self.anim_current = target.frames
+        self.anim_rate = target.rate
         self.anim_index = 0
 
-    # starts and ends block
+    # Starts close-ranged attack
+    def start_melee(self):
+        if self.melee_ready and not self.is_melee_attacking:
+            self.change_animation(self.anim_melee)
+            self.is_melee_attacking = True
+            self.melee_ready = False
+
+    # Starts and ends block
     def start_block(self):
         if self.block_ready and not self.is_dashing:
             self.change_animation(self.anim_shield)
@@ -152,7 +170,8 @@ class Player(pygame.sprite.Sprite):
 
     # Starts dash
     def start_dash(self):
-        if self.dash_ready: # Only dash when cooldown is done
+        # Only dash when cooldown is done, and not doing the other stuff
+        if self.dash_ready and not self.is_blocking and not self.is_melee_attacking:
             self.dash_direction = (self.facing_x, self.facing_y)
             if self.dash_direction == (0, 0): #not moving
                 pass #don't dash if not moving
@@ -172,7 +191,18 @@ class Player(pygame.sprite.Sprite):
             self.anim_index = 0
         self.image = self.anim_current[int(self.anim_index)]
 
-        # Block
+        # Update melee attack
+        if self.is_melee_attacking:
+            self.melee_frame_counter += 1
+            if self.melee_frame_counter >= PLAYER_MELEE_DURATION:
+                for enemy in Zombies: # should only hit nearby zombies
+                    enemy.hit(self.melee_range_box)
+                self.melee_ready = True
+                self.is_melee_attacking = False
+                self.melee_frame_counter = 0
+                self.change_animation(self.anim_idle)
+
+        # Update block
         if self.is_blocking:
             self.blocking_frame_count += 1
             if self.blocking_frame_count >= PLAYER_MAX_BLOCKING_FRAMES:
@@ -186,7 +216,7 @@ class Player(pygame.sprite.Sprite):
                 self.block_cd_max_frames = 0
                 self.block_ready = True
 
-        # Dash
+        # Update dash
         if self.is_dashing:
             # Move in the correct direction
             if self.dash_direction[0] != 0: # move left/right
@@ -206,15 +236,14 @@ class Player(pygame.sprite.Sprite):
                 self.dash_cd_frame_count = 0
                 self.dash_ready = True
 
-        # TODO: idle animation
-
         self.rect.clamp_ip(window.get_rect()) # Edge detection
+        self.melee_range_box.center = (self.rect.centerx, self.rect.centery)  # Melee range box follows player
 
 ## --- ZOMBIES --- ##
 class Zombie(pygame.sprite.Sprite):
     def __init__(self, image_path, zombie_type, pos):
         super().__init__()
-        self.image = pygame.image.load(image_path).convert_alpha() # TODO: animate
+        self.image = pygame.image.load(image_path).convert_alpha()
         self.image = pygame.transform.scale(self.image, (100, 100))
         self.rect = self.image.get_frect(center=pos)
         self.type = zombie_type
@@ -224,7 +253,6 @@ class Zombie(pygame.sprite.Sprite):
         # Stats for zombies
         self.hp = 2
         if zombie_type == "punchy":
-            self.hp = 3        # how many hits
             self.speed = 100   # A bit slower than Cass
         elif zombie_type == "longy":
             self.speed = 20    # Slow / mostly stationary
@@ -235,6 +263,13 @@ class Zombie(pygame.sprite.Sprite):
         self.is_attacking = False
         self.attack_cd_frame_count = 0
         self.on_cooldown = False
+
+    def hit(self, hit_rect):
+        if self.rect.colliderect(hit_rect):
+            self.hp -= 1
+            if self.hp <= 0:
+                Zombies.remove(self)
+                self.kill()
 
     def move_towards_player(self, player_rect):
         if self.rect.centerx < player_rect.centerx: # Player to the right
@@ -287,7 +322,6 @@ class Zombie(pygame.sprite.Sprite):
             self.on_cooldown = True
 
     def update(self, player_rect):
-        # TODO: animation goes here
         # Move
         if self.type == "punchy":
             self.move_towards_player(player_rect)
@@ -402,9 +436,13 @@ while Running:
     if game_state == "PLAYING":
         x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
 
+        # Attack
+        if B_MELEE.is_toggled() and not Player.is_blocking and not Player.is_dashing:
+            Player.start_melee()
+
         # Block
         if B_SHIELD.read() == 0: # reads 0 when pressed
-            if not Player.is_dashing:
+            if not Player.is_dashing and not Player.is_melee_attacking:
                 Player.start_block() # attempt to start block
         if B_SHIELD.read() == 1 and Player.is_blocking:
             Player.end_block()
@@ -414,7 +452,7 @@ while Running:
             Player.start_dash()
 
         # Regular movement
-        if not Player.is_dashing and not Player.is_blocking:
+        if not Player.is_dashing and not Player.is_blocking and not Player.is_melee_attacking:
             initial_direction = (Player.facing_x, Player.facing_y)
             # Face right/left (higher x_move = left)
             x_tilted = (x_move > LEFT_THRESHOLD or x_move < RIGHT_THRESHOLD)
@@ -460,18 +498,18 @@ while Running:
     Projectiles.update()
 
     # Spawn New Zombies
-    # TODO: when done testing animations, bring back zombies
-    """spawn_timer += dt
+    spawn_timer += dt
     if spawn_timer >= spawn_interval:
         spawn_timer = 0.0
-        spawn_zombie()"""
+        spawn_zombie()
 
     # Projectiles Do Damage
     for projectile in Projectiles:
         if projectile.projectile_type == "Fireball":
-            if Player.rect.colliderect(projectile.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
-                Player.hp -= 0.5
-                invulnerable_timer = INVULNERABILITY_DURATION
+            if Player.rect.colliderect(projectile.rect):
+                if invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
+                    Player.hp -= 0.5
+                    invulnerable_timer = INVULNERABILITY_DURATION
                 projectile.die()
 
     # Zombies Attack
@@ -497,7 +535,7 @@ while Running:
     if invulnerable_timer > 0:
         invulnerable_timer -= dt
     game_timer -= dt
-    if game_timer <= 0:
+    if game_timer <= 0 and game_state != "LOSE":
         game_timer = 0
         game_state = "WIN"
 
@@ -506,6 +544,8 @@ while Running:
 
     # Draw Game
     if game_state == "PLAYING":
+        # pygame.draw.rect(window, "Red", Player.melee_range_box)
+
         window.blit(Player.image, Player.rect)
         Zombies.draw(window)
         Projectiles.draw(window)
