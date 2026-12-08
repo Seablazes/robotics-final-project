@@ -62,8 +62,9 @@ RIGHT = 1 # towards WINDOW_WIDTH
 ## --- GAME CONSTANTS --- ##
 PLAYER_MAX_BLOCKING_FRAMES = 60
 PLAYER_MAX_DASHING_FRAMES = 10
-INVULN_DURATION = 1.0 # invulnerability after being attacked
-
+ZOMBIE_MAX_CD_FRAMES = 120
+INVULNERABILITY_DURATION = 1.0 # invulnerability after being attacked
+FIREBALL_SPEED = 100 # movement speed of Longy's projectiles
 
 # =========================================================================
 # CLASSES
@@ -113,9 +114,7 @@ class Player(pygame.sprite.Sprite):
         if self.block_ready and not self.is_dashing:
             self.is_blocking = True
             self.block_ready = False
-            print("Starting block")
     def end_block(self):
-        print("Ending block")
         if self.is_blocking:
             self.is_blocking = False
             self.block_cd_max_frames = self.blocking_frame_count * 2
@@ -178,7 +177,7 @@ class Player(pygame.sprite.Sprite):
         if not self.is_dashing and not self.is_blocking:
             self.image = self.placeholder_base
 
-        self.rect.clamp_ip(window.get_rect())
+        self.rect.clamp_ip(window.get_rect()) # TODO: find out what this does
 
         # Edge detection
         if self.rect.top <= 0: self.rect.top = 0
@@ -190,7 +189,7 @@ class Player(pygame.sprite.Sprite):
 class Zombie(pygame.sprite.Sprite):
     def __init__(self, image_path, zombie_type, pos):
         super().__init__()
-        self.image = pygame.image.load(image_path).convert_alpha()
+        self.image = pygame.image.load(image_path).convert_alpha() # TODO: animate
         self.image = pygame.transform.scale(self.image, (100, 100))
         self.rect = self.image.get_frect(center=pos)
         self.type = zombie_type
@@ -202,51 +201,88 @@ class Zombie(pygame.sprite.Sprite):
         elif zombie_type == "longy":
             self.hp = 2
             self.speed = 45    # Slow / mostly stationary
+            self.attack_x = 0
+            self.attack_y = 0
         elif zombie_type == "dashy":
             self.hp = 2
             self.speed = 260   # Fast
+        self.is_attacking = False
+        self.attack_cd_frame_count = 0
+        self.on_cooldown = False
 
     def move_towards_player(self, player_rect):
-        if self.rect.centerx < player_rect.centerx:
+        if self.rect.centerx < player_rect.centerx: # Player to the left
             self.rect.centerx += self.speed * dt
-        elif self.rect.centerx > player_rect.centerx:
+        elif self.rect.centerx > player_rect.centerx: # Player to the right
             self.rect.centerx -= self.speed * dt
-
-        if self.rect.centery < player_rect.centery:
+        if self.rect.centery < player_rect.centery: # Player below zombie
             self.rect.centery += self.speed * dt
-        elif self.rect.centery > player_rect.centery:
+        elif self.rect.centery > player_rect.centery: # Player above zombie
             self.rect.centery -= self.speed * dt
 
+    # Zombie attack-related methods
     def start_attack_cooldown(self):
         self.on_cooldown = True
-
     def attack(self, player_rect):
         if not self.on_cooldown:
             self.is_attacking = True
             if self.type == "punchy":
                 # animation goes here
                 Player.hp -= 0.5
+                self.is_attacking = False
             elif self.type == "longy":
-                # animation goes here
-                # Position fireball
-                if self.rect.centerx < player_rect.centerx:
-                    self.attack_x = LEFT
-                elif self.rect.centerx > player_rect.centerx:
+                # Position fireball left/right
+                if player_rect.top <= self.rect.centerx <= player_rect.bottom:
+                    self.attack_x = 0
+                elif self.rect.centerx < player_rect.centerx:
                     self.attack_x = RIGHT
-                else: self.attack_x = 0
-                if self.rect.centery < player_rect.centery:
-                    self.attack_y = DOWN
-                elif self.rect.centery > player_rect.centery:  e
+                elif self.rect.centerx > player_rect.centerx:
+                    self.attack_x = LEFT
+                # Position fireball top/bottom
+                if player_rect.right <= self.rect.centery <= player_rect.left:
+                    self.attack_y = 0
+                elif self.rect.centery < player_rect.centery:
                     self.attack_y = UP
-                else: self.attack_y = 0
+                elif self.rect.centery > player_rect.centery:
+                    self.attack_y = DOWN
+                # Summon fireball
                 Projectiles.add(Fireball((self.rect.centerx, self.rect.centery),
                          (self.attack_x, self.attack_y)))
+                # No longer attacking
                 self.is_attacking = False
             elif self.type == "dashy":
                 Player.hp -= 0.5
+                self.is_attacking = False
+            self.on_cooldown = True
 
     def update(self, player_rect):
         self.move_towards_player(player_rect)
+        if self.on_cooldown: # manage attack cooldown
+            self.attack_cd_frame_count += 1
+            if self.attack_cd_frame_count >= ZOMBIE_MAX_CD_FRAMES:
+                # Reset cooldown
+                self.on_cooldown = False
+                self.attack_cd_frame_count = 0
+
+class Fireball(pygame.sprite.Sprite): # Projectiles
+    def __init__(self, pos : tuple, direction : tuple):
+        super().__init__()
+        self.image = pygame.image.load(IMAGES_DIR / 'cass.png').convert_alpha()
+        self.image = pygame.transform.scale(self.image, (80, 80))
+        self.rect = self.image.get_frect(center=pos)
+        self.direction = direction
+
+    def update(self):
+        # Move in direction
+        self.rect.centerx += FIREBALL_SPEED * self.direction[0] * dt
+        self.rect.centery += FIREBALL_SPEED * self.direction[1] * dt
+        # Remove out-of-bounds fireball
+        if self.rect.centerx >= WINDOW_WIDTH or self.rect.centerx <= 0:
+            Projectiles.remove(self)
+            self.kill()
+        if self.rect.centery >= WINDOW_HEIGHT or self.rect.centery <= 0:
+            Projectiles.remove(self)
+            self.kill()
 
 # =========================================================================
 # INITIALIZATION
@@ -261,11 +297,12 @@ pygame.display.set_caption("Untitled Game")
 clock = pygame.Clock()
 
 ## --- FONT -- ##
-font = pygame.font.SysFont("arial", 20) #or versansmono font?
+font = pygame.font.SysFont("arial", 20)
 
-## --- PLAYER CHARACTER --- ##
+## --- PLAYER CHARACTER AND SPRITE GROUPS --- ##
 Player = Player((640, 360))
 Zombies = pygame.sprite.Group()
+Projectiles = pygame.sprite.Group()
 
 ## --- GAME TIMERS --- ##
 invulnerable_timer = 0.0        # Not instant death when touch zombie
@@ -277,7 +314,7 @@ game_timer = 15.0         # 5 minutes = 300 seconds (change to 15.0 for quick te
 game_state = "PLAYING"    # "PLAYING", "WIN", or "LOSE"
 Running = True
 
-#---ENDING---
+## --- ZOMBIES --- ##
 def spawn_zombie():
     edge = random.choice(["top", "bottom", "left", "right"]) #start from the edge and randomly appears
     if edge == "top":
@@ -290,14 +327,15 @@ def spawn_zombie():
         position = (WINDOW_WIDTH + 50, random.randint(0, WINDOW_HEIGHT))
 
 #Punchy is most common (60%), Longy (25%), Dashy least common (15%)
-    chance = random.randint(1, 100)
-
-    if chance <= 60:  # 1 to 60 = 60% chance
+    #chance = random.randint(1, 100)
+    #TODO: bring back other zombie types once testing is done
+    '''if chance <= 60:  # 1 to 60 = 60% chance
         z_type = "punchy"
     elif chance <= 85:  # 61 to 85 = 25% chance
         z_type = "longy"
     else:  # 86 to 100 = 15% chance
-        z_type = "dashy"
+        z_type = "dashy'''
+    z_type = "longy"
 
     if z_type == "punchy":
         img_path = IMAGES_DIR / "punchy.png"
@@ -364,21 +402,29 @@ while Running:
     # Update
     Player.update()
     Zombies.update(Player.rect)
+    Projectiles.update()
 
-    # Zombie Collision & Damage (Lose Condition)
+    # Zombies Attack
     if invulnerable_timer > 0:
         invulnerable_timer -= dt
-
     for zombie in Zombies:
-        # TODO: add method for zombie attacks so its not necessarily on touch
-        if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
-            # perhaps this could be replaced by a function call for a zombie.attack()
-            Player.hp -= 0.5
-            invulnerable_timer = INVULN_DURATION
-            if Player.hp <= 0:
-                Player.hp = 0
-                game_state = "LOSE"
-            break
+        if zombie.type == "punchy":
+            if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
+                zombie.attack(Player.rect)  # zombie attempts to attack.
+                invulnerable_timer = INVULNERABILITY_DURATION  # TODO: make it so that it only starts whenever player is hit
+        elif zombie.type == "longy":
+            # Longy always tries to attack regardless of player distance
+            zombie.attack(Player.rect)
+        elif zombie.type == "dashy":
+            if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
+                zombie.attack(Player.rect)  # zombie attempts to attack.
+                invulnerable_timer = INVULNERABILITY_DURATION
+
+        # Check if player lost
+        if Player.hp <= 0:
+            Player.hp = 0
+            game_state = "LOSE"
+        break # No clue why this is outside, but I'm not going to mess with it
 
     ## --- DRAWING --- ##
     window.fill((255, 255, 255))
@@ -386,6 +432,7 @@ while Running:
     if game_state == "PLAYING":
         window.blit(Player.image, Player.rect)
         Zombies.draw(window)
+        Projectiles.draw(window)
 
         # Draw Rune Timer (Top Center)
         minutes = int(game_timer // 60)
