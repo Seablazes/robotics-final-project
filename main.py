@@ -62,25 +62,19 @@ RIGHT = 1 # towards WINDOW_WIDTH
 # =========================================================================
 # CLASSES
 # =========================================================================
-class Character(pygame.sprite.Sprite):
-    def __init__(self, filename, scale, initial_center : tuple):
-        super().__init__()
-        # TODO: allow for animation, might remove hard-coded image scaling
-        self.image = pygame.image.load(IMAGES_DIR / filename).convert_alpha()
-        img_scale = (self.image.width * scale, self.image.height * scale)
-        self.image = pygame.transform.scale(self.image, img_scale)
+## --- PLAYER FUNCTIONS --- ##
+class Player(pygame.sprite.Sprite):
+    def __init__(self, filename, img_scale, initial_center):
+        super().__init__(filename, img_scale, initial_center)
         # Position rectangle at initial center location
         self.rect = self.image.get_frect(center=initial_center)
 
         # Game stats
-        self.max_hp = 5.0      # maximum health stat
+        self.max_hp = 5  # maximum health stat
         self.hp = self.max_hp  # health remaining
-        self.atk = 1           # damage dealt per attack
-        self.speed = 100       # pixels moved per second
+        self.atk = 1  # damage dealt per attack
+        self.speed = 100  # pixels moved per second
 
-class Player(Character):
-    def __init__(self, filename, img_scale, initial_center):
-        super().__init__(filename, img_scale, initial_center)
         # Placeholders for images, really basic right now
         self.placeholder_base = pygame.image.load(IMAGES_DIR / "stick figure.png").convert_alpha()
         self.placeholder_base = pygame.transform.scale(self.placeholder_base, (80, 80))
@@ -90,15 +84,11 @@ class Player(Character):
         self.placeholder_shield = pygame.transform.scale(self.placeholder_shield, (80, 80))
         self.image = self.placeholder_base
         self.rect = self.image.get_frect(center=initial_center)
-
-        # Game stats
+        # Movement speed
         self.speed = 200
-
-
         # Positioning
         self.facing_y = 0  # 1 is DOWN, -1 is UP
         self.facing_x = 0  # 1 is RIGHT, -1 is LEFT
-
         # Dash
         self.dash_ready = True
         self.is_dashing = False
@@ -108,7 +98,6 @@ class Player(Character):
         self.dash_max_frames = 10
         self.dash_cd_frame_count = 0
         self.dash_cd_max_frames = 30
-
         # Block
         self.block_ready = True
         self.is_blocking = False
@@ -160,7 +149,6 @@ class Player(Character):
                 self.block_cd_frame_count = 0
                 self.block_cd_max_frames = 0
                 self.block_ready = True
-
 
         # Dash
         if self.is_dashing:
@@ -216,7 +204,7 @@ class Zombie(pygame.sprite.Sprite):
             self.hp = 2
             self.speed = 260   # Fast
 
-    def move_towards_player(self, player_rect, dt):
+    def move_towards_player(self, player_rect):
         if self.rect.centerx < player_rect.centerx:
             self.rect.centerx += self.speed * dt
         elif self.rect.centerx > player_rect.centerx:
@@ -227,8 +215,8 @@ class Zombie(pygame.sprite.Sprite):
         elif self.rect.centery > player_rect.centery:
             self.rect.centery -= self.speed * dt
 
-    def update(self, player_rect, dt):
-        self.move_towards_player(player_rect, dt)
+    def update(self, player_rect):
+        self.move_towards_player(player_rect)
 
 # =========================================================================
 # INITIALIZATION
@@ -245,7 +233,6 @@ Characters = pygame.sprite.Group()
 
 ## --- FONT -- ##
 font = pygame.font.SysFont("arial", 20) #or versansmono font?
-
 
 ## --- PLAYER CHARACTER --- ##
 Player = Player(
