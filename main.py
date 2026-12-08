@@ -217,6 +217,34 @@ class Zombie(pygame.sprite.Sprite):
         elif self.rect.centery > player_rect.centery:
             self.rect.centery -= self.speed * dt
 
+    def start_attack_cooldown(self):
+        self.on_cooldown = True
+
+    def attack(self, player_rect):
+        if not self.on_cooldown:
+            self.is_attacking = True
+            if self.type == "punchy":
+                # animation goes here
+                Player.hp -= 0.5
+            elif self.type == "longy":
+                # animation goes here
+                # Position fireball
+                if self.rect.centerx < player_rect.centerx:
+                    self.attack_x = LEFT
+                elif self.rect.centerx > player_rect.centerx:
+                    self.attack_x = RIGHT
+                else: self.attack_x = 0
+                if self.rect.centery < player_rect.centery:
+                    self.attack_y = DOWN
+                elif self.rect.centery > player_rect.centery:  e
+                    self.attack_y = UP
+                else: self.attack_y = 0
+                Projectiles.add(Fireball((self.rect.centerx, self.rect.centery),
+                         (self.attack_x, self.attack_y)))
+                self.is_attacking = False
+            elif self.type == "dashy":
+                Player.hp -= 0.5
+
     def update(self, player_rect):
         self.move_towards_player(player_rect)
 
