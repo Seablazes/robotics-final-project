@@ -59,18 +59,21 @@ DOWN = 1  # towards WINDOW_HEIGHT
 LEFT = -1 # towards 0
 RIGHT = 1 # towards WINDOW_WIDTH
 
+## --- GAME CONSTANTS --- ##
+PLAYER_MAX_BLOCKING_FRAMES = 60
+PLAYER_MAX_DASHING_FRAMES = 10
+INVULN_DURATION = 1.0 # invulnerability after being attacked
+
+
 # =========================================================================
 # CLASSES
 # =========================================================================
 ## --- PLAYER FUNCTIONS --- ##
 class Player(pygame.sprite.Sprite):
-    def __init__(self, filename, img_scale, initial_center):
-        super().__init__(filename, img_scale, initial_center)
-        # Position rectangle at initial center location
-        self.rect = self.image.get_frect(center=initial_center)
-
+    def __init__(self, initial_center):
+        super().__init__()
         # Game stats
-        self.max_hp = 5  # maximum health stat
+        self.max_hp = 5.0  # 5 hearts total (zombies deal 0.5 damage)
         self.hp = self.max_hp  # health remaining
         self.atk = 1  # damage dealt per attack
         self.speed = 100  # pixels moved per second
@@ -84,6 +87,7 @@ class Player(pygame.sprite.Sprite):
         self.placeholder_shield = pygame.transform.scale(self.placeholder_shield, (80, 80))
         self.image = self.placeholder_base
         self.rect = self.image.get_frect(center=initial_center)
+
         # Movement speed
         self.speed = 200
         # Positioning
@@ -95,14 +99,12 @@ class Player(pygame.sprite.Sprite):
         self.dash_speed = 400
         self.dash_direction = (0,0)
         self.dash_frame_counter = 0
-        self.dash_max_frames = 10
         self.dash_cd_frame_count = 0
         self.dash_cd_max_frames = 30
         # Block
         self.block_ready = True
         self.is_blocking = False
         self.blocking_frame_count = 0
-        self.max_blocking_frames = 60
         self.block_cd_frame_count = 0
         self.block_cd_max_frames = 0
 
@@ -130,16 +132,16 @@ class Player(pygame.sprite.Sprite):
                 self.is_dashing = True  # For update function
 
     # Regular movement functions
-    def move(self, dt):
+    def move(self):
         self.rect.x += self.speed * self.facing_x * dt
         self.rect.y += self.speed * self.facing_y * dt
 
-    def update(self, dt):
+    def update(self):
         # Block
         if self.is_blocking:
             self.image = self.placeholder_shield
             self.blocking_frame_count += 1
-            if self.blocking_frame_count >= self.max_blocking_frames:
+            if self.blocking_frame_count >= PLAYER_MAX_BLOCKING_FRAMES:
                 self.end_block()
         elif not self.is_blocking and not self.block_ready:
             # Cooldown is happening
@@ -162,7 +164,7 @@ class Player(pygame.sprite.Sprite):
             # Update frame count
             self.dash_frame_counter += 1
             # If dashing for a whole lotta frames, stop
-            if self.dash_frame_counter >= self.dash_max_frames:
+            if self.dash_frame_counter >= PLAYER_MAX_DASHING_FRAMES:
                 self.is_dashing = False
                 self.dash_frame_counter = 0
         # Cooldown once dash has ended
@@ -184,7 +186,7 @@ class Player(pygame.sprite.Sprite):
         if self.rect.left <= 0: self.rect.left = 0
         if self.rect.right >= WINDOW_WIDTH: self.rect.right = WINDOW_WIDTH
 
-## --- ZOMBIES MOVEMENT --- ##
+## --- ZOMBIES --- ##
 class Zombie(pygame.sprite.Sprite):
     def __init__(self, image_path, zombie_type, pos):
         super().__init__()
@@ -229,28 +231,20 @@ pygame.display.set_caption("Untitled Game")
 
 ## -- GAME VARIABLES -- ##
 clock = pygame.Clock()
-Characters = pygame.sprite.Group()
 
 ## --- FONT -- ##
 font = pygame.font.SysFont("arial", 20) #or versansmono font?
 
 ## --- PLAYER CHARACTER --- ##
-Player = Player(
-    IMAGES_DIR / 'stick figure.png',
-    1,
-    (640, 360)
-)
-zombies = pygame.sprite.Group()
-Characters.add(Player)
-player_hp = 5.0   # 5 hearts total (zombies deal 0.5 damage) (hp - health points)
+Player = Player((640, 360))
+Zombies = pygame.sprite.Group()
 
-## --- GAMER TIMER --- ##
-invuln_timer = 0.0        # Not instant death when touch zombie
-INVULN_DURATION = 1.0
-## --- SPAWN TIMERS --- ##
+## --- GAME TIMERS --- ##
+invulnerable_timer = 0.0        # Not instant death when touch zombie
+
 spawn_timer = 0.0
 spawn_interval = 2.0      # Spawns a zombie every 2 seconds
-# Game Timer & State
+
 game_timer = 15.0         # 5 minutes = 300 seconds (change to 15.0 for quick testing)
 game_state = "PLAYING"    # "PLAYING", "WIN", or "LOSE"
 Running = True
@@ -283,7 +277,7 @@ def spawn_zombie():
         img_path = IMAGES_DIR / "longy.png"
     else:
         img_path = IMAGES_DIR / "dashy.png"
-    zombies.add(Zombie(img_path, z_type, position))
+    Zombies.add(Zombie(img_path, z_type, position))
 
 # =========================================================================
 # GAME LOOP
@@ -299,14 +293,14 @@ while Running:
     if game_state == "PLAYING":
         x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
 
-    # Block
+        # Block
         if B_SHIELD.read() == 0: # reads 0 when pressed
             if not Player.is_dashing:
                 Player.start_block() # attempt to start block
         if B_SHIELD.read() == 1 and Player.is_blocking:
             Player.end_block()
 
-    # Dash
+        # Dash
         if B_DASH.is_toggled():
             Player.start_dash()
 
@@ -325,44 +319,45 @@ while Running:
             elif y_move > UP_THRESHOLD: Player.facing_y = UP
             else: Player.facing_y = 0
             # Ensures player only moves regularly if not dashing or blocking
-            Player.move(dt)
+            Player.move()
 
-## --- GAMER TIMER AND ENDING --- ##
+    # Update Rune Timer (Win Condition)
+    game_timer -= dt
+    if game_timer <= 0:
+        game_timer = 0
+        game_state = "WIN"
 
-        #Update Rune Timer (Win Condition)
-        game_timer -= dt
-        if game_timer <= 0:
-         game_timer = 0
-         game_state = "WIN"
+    # Spawn Zombies
+    spawn_timer += dt
+    if spawn_timer >= spawn_interval:
+        spawn_timer = 0.0
+        spawn_zombie()
 
-        spawn_timer += dt
-        if spawn_timer >= spawn_interval:
-         spawn_timer = 0.0
-         spawn_zombie()
-
-    # Update Zombies
-    Characters.update(dt)
-    zombies.update(Player.rect, dt)
+    # Update
+    Player.update()
+    Zombies.update(Player.rect)
 
     # Zombie Collision & Damage (Lose Condition)
-    if invuln_timer > 0:
-        invuln_timer -= dt
+    if invulnerable_timer > 0:
+        invulnerable_timer -= dt
 
-    for zombie in zombies:
-            if Player.rect.colliderect(zombie.rect) and invuln_timer <= 0 and not Player.is_blocking:
-                Player.hp -= 0.5
-                invuln_timer = INVULN_DURATION
-                if Player.hp <= 0:
-                    Player.hp = 0
-                    game_state = "LOSE"
-                break
+    for zombie in Zombies:
+        # TODO: add method for zombie attacks so its not necessarily on touch
+        if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
+            # perhaps this could be replaced by a function call for a zombie.attack()
+            Player.hp -= 0.5
+            invulnerable_timer = INVULN_DURATION
+            if Player.hp <= 0:
+                Player.hp = 0
+                game_state = "LOSE"
+            break
 
     ## --- DRAWING --- ##
     window.fill((255, 255, 255))
 
     if game_state == "PLAYING":
         window.blit(Player.image, Player.rect)
-        zombies.draw(window)
+        Zombies.draw(window)
 
         # Draw Rune Timer (Top Center)
         minutes = int(game_timer // 60)
