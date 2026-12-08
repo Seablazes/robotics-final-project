@@ -177,13 +177,7 @@ class Player(pygame.sprite.Sprite):
         if not self.is_dashing and not self.is_blocking:
             self.image = self.placeholder_base
 
-        self.rect.clamp_ip(window.get_rect()) # TODO: find out what this does
-
-        # Edge detection
-        if self.rect.top <= 0: self.rect.top = 0
-        if self.rect.bottom >= WINDOW_HEIGHT: self.rect.bottom = WINDOW_HEIGHT
-        if self.rect.left <= 0: self.rect.left = 0
-        if self.rect.right >= WINDOW_WIDTH: self.rect.right = WINDOW_WIDTH
+        self.rect.clamp_ip(window.get_rect()) # Edge detection
 
 ## --- ZOMBIES --- ##
 class Zombie(pygame.sprite.Sprite):
@@ -193,32 +187,37 @@ class Zombie(pygame.sprite.Sprite):
         self.image = pygame.transform.scale(self.image, (100, 100))
         self.rect = self.image.get_frect(center=pos)
         self.type = zombie_type
-
+        # Used for positioning
+        self.facing_x = 0  # Used for attack positioning
+        self.facing_y = 0
         # Stats for zombies
+        self.hp = 2
         if zombie_type == "punchy":
-            self.hp = 3                #how many hits
-            self.speed = 130
+            self.hp = 3        # how many hits
+            self.speed = 100   # A bit slower than Cass
         elif zombie_type == "longy":
-            self.hp = 2
-            self.speed = 45    # Slow / mostly stationary
-            self.attack_x = 0
+            self.speed = 20    # Slow / mostly stationary
+            self.attack_x = 0  # direction of attack not bound to facing
             self.attack_y = 0
         elif zombie_type == "dashy":
-            self.hp = 2
             self.speed = 260   # Fast
         self.is_attacking = False
         self.attack_cd_frame_count = 0
         self.on_cooldown = False
 
     def move_towards_player(self, player_rect):
-        if self.rect.centerx < player_rect.centerx: # Player to the left
+        if self.rect.centerx < player_rect.centerx: # Player to the right
             self.rect.centerx += self.speed * dt
-        elif self.rect.centerx > player_rect.centerx: # Player to the right
+            self.facing_x = RIGHT
+        elif self.rect.centerx > player_rect.centerx: # Player to the left
             self.rect.centerx -= self.speed * dt
+            self.facing_x = LEFT
         if self.rect.centery < player_rect.centery: # Player below zombie
             self.rect.centery += self.speed * dt
+            self.facing_y = DOWN
         elif self.rect.centery > player_rect.centery: # Player above zombie
             self.rect.centery -= self.speed * dt
+            self.facing_y = UP
 
     # Zombie attack-related methods
     def start_attack_cooldown(self):
@@ -229,35 +228,61 @@ class Zombie(pygame.sprite.Sprite):
             if self.type == "punchy":
                 # animation goes here
                 Player.hp -= 0.5
-                self.is_attacking = False
             elif self.type == "longy":
                 # Position fireball left/right
-                if player_rect.top <= self.rect.centerx <= player_rect.bottom:
+                if player_rect.top - 20 <= self.rect.centerx <= player_rect.bottom + 20:
                     self.attack_x = 0
                 elif self.rect.centerx < player_rect.centerx:
                     self.attack_x = RIGHT
                 elif self.rect.centerx > player_rect.centerx:
                     self.attack_x = LEFT
                 # Position fireball top/bottom
-                if player_rect.right <= self.rect.centery <= player_rect.left:
+                if player_rect.right - 20 <= self.rect.centery <= player_rect.left + 20:
                     self.attack_y = 0
                 elif self.rect.centery < player_rect.centery:
-                    self.attack_y = UP
-                elif self.rect.centery > player_rect.centery:
                     self.attack_y = DOWN
+                elif self.rect.centery > player_rect.centery:
+                    self.attack_y = UP
                 # Summon fireball
                 Projectiles.add(Fireball((self.rect.centerx, self.rect.centery),
                          (self.attack_x, self.attack_y)))
-                # No longer attacking
-                self.is_attacking = False
             elif self.type == "dashy":
                 Player.hp -= 0.5
-                self.is_attacking = False
+                # Run away!
+                self.facing_x = random.choice([LEFT, 0, RIGHT])
+                if self.facing_x == 0: self.facing_y = random.choice([UP, DOWN])
+                else: self.facing_y = random.choice([UP, 0, DOWN])
+            self.is_attacking = False
             self.on_cooldown = True
 
     def update(self, player_rect):
-        self.move_towards_player(player_rect)
-        if self.on_cooldown: # manage attack cooldown
+        # TODO: animation goes here
+        # Move
+        if self.type == "punchy":
+            self.move_towards_player(player_rect)
+        elif self.type == "longy":
+            # moves into view
+            if self.rect.centerx <= 100:
+                self.rect.centerx += self.speed * dt
+            elif self.rect.centerx >= WINDOW_WIDTH - 100:
+                self.rect.centerx -= self.speed * dt
+            if self.rect.centery <= 100:
+                self.rect.centery += self.speed * dt
+            elif self.rect.centery >= WINDOW_HEIGHT - 100:
+                self.rect.centery -= self.speed * dt
+            # has a small chance of moving towards the player
+            if random.randint(0, 3) == 3:
+                self.move_towards_player(player_rect)
+        elif self.type == "dashy":
+            if self.on_cooldown:
+                # Runs away if not seeking to Kill
+                self.rect.centerx += self.speed * self.facing_x * dt
+                self.rect.centery += self.speed * self.facing_y * dt
+            else:
+                self.move_towards_player(player_rect)
+
+        # Manage attack cooldown
+        if self.on_cooldown:
             self.attack_cd_frame_count += 1
             if self.attack_cd_frame_count >= ZOMBIE_MAX_CD_FRAMES:
                 # Reset cooldown
@@ -271,6 +296,7 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         self.image = pygame.transform.scale(self.image, (80, 80))
         self.rect = self.image.get_frect(center=pos)
         self.direction = direction
+        self.projectile_type = "Fireball"
 
     def update(self):
         # Move in direction
@@ -278,11 +304,13 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         self.rect.centery += FIREBALL_SPEED * self.direction[1] * dt
         # Remove out-of-bounds fireball
         if self.rect.centerx >= WINDOW_WIDTH or self.rect.centerx <= 0:
-            Projectiles.remove(self)
-            self.kill()
+            self.die()
         if self.rect.centery >= WINDOW_HEIGHT or self.rect.centery <= 0:
-            Projectiles.remove(self)
-            self.kill()
+            self.die()
+
+    def die(self):
+        Projectiles.remove(self)
+        self.kill()
 
 # =========================================================================
 # INITIALIZATION
@@ -305,44 +333,35 @@ Zombies = pygame.sprite.Group()
 Projectiles = pygame.sprite.Group()
 
 ## --- GAME TIMERS --- ##
-invulnerable_timer = 0.0        # Not instant death when touch zombie
-
+invulnerable_timer = 0.0  # Not instant death when touch zombie
 spawn_timer = 0.0
 spawn_interval = 2.0      # Spawns a zombie every 2 seconds
-
-game_timer = 15.0         # 5 minutes = 300 seconds (change to 15.0 for quick testing)
+game_timer = 30.0         # 5 minutes = 300 seconds (change to 15.0 for quick testing)
 game_state = "PLAYING"    # "PLAYING", "WIN", or "LOSE"
+
 Running = True
 
 ## --- ZOMBIES --- ##
 def spawn_zombie():
-    edge = random.choice(["top", "bottom", "left", "right"]) #start from the edge and randomly appears
-    if edge == "top":
-        position = (random.randint(0, WINDOW_WIDTH), -50) #random.randint - random integer
-    elif edge == "bottom":
-        position = (random.randint(0, WINDOW_WIDTH), WINDOW_HEIGHT + 50)
-    elif edge == "left":
-        position = (-50, random.randint(0, WINDOW_HEIGHT))
-    else:
-        position = (WINDOW_WIDTH + 50, random.randint(0, WINDOW_HEIGHT))
+    position = random.choice([
+        (random.randint(0, WINDOW_WIDTH), -50), # top
+        (random.randint(0, WINDOW_WIDTH), WINDOW_HEIGHT + 50), #bottom
+        (-50, random.randint(0, WINDOW_HEIGHT)), #left
+        (WINDOW_WIDTH + 50, random.randint(0, WINDOW_HEIGHT)) #right
+    ]) #start from the edge and randomly appears
 
-#Punchy is most common (60%), Longy (25%), Dashy least common (15%)
-    #chance = random.randint(1, 100)
-    #TODO: bring back other zombie types once testing is done
-    '''if chance <= 60:  # 1 to 60 = 60% chance
+    #Punchy is most common (60%), Longy (25%), Dashy least common (15%)
+    chance = random.randint(1, 100)
+    if chance <= 60:  # 1 to 60 = 60% chance
         z_type = "punchy"
+        img_path = IMAGES_DIR / "punchy.png"
     elif chance <= 85:  # 61 to 85 = 25% chance
         z_type = "longy"
-    else:  # 86 to 100 = 15% chance
-        z_type = "dashy'''
-    z_type = "longy"
-
-    if z_type == "punchy":
-        img_path = IMAGES_DIR / "punchy.png"
-    elif z_type == "longy":
         img_path = IMAGES_DIR / "longy.png"
-    else:
-        img_path = IMAGES_DIR / "dashy.png"
+    else:  # 86 to 100 = 15% chance
+        z_type = "dashy"
+        img_path = IMAGES_DIR / "dashy.png
+
     Zombies.add(Zombie(img_path, z_type, position))
 
 # =========================================================================
@@ -351,25 +370,21 @@ def spawn_zombie():
 while Running:
     dt = clock.tick(MAX_FPS) / 1000 # Get time between frames in ms
 
-    ## --- EVENT LOOP --- ##
+    ## --- INPUTS --- ##
     for event in pygame.event.get():
         if event.type == pygame.QUIT: Running = False
 
-    ## --- CONSOLE INPUT --- ##
     if game_state == "PLAYING":
         x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
-
         # Block
         if B_SHIELD.read() == 0: # reads 0 when pressed
             if not Player.is_dashing:
                 Player.start_block() # attempt to start block
         if B_SHIELD.read() == 1 and Player.is_blocking:
             Player.end_block()
-
         # Dash
         if B_DASH.is_toggled():
             Player.start_dash()
-
         # Regular movement
         if not Player.is_dashing and not Player.is_blocking:
             # Face right/left (higher x_move = left)
@@ -387,26 +402,26 @@ while Running:
             # Ensures player only moves regularly if not dashing or blocking
             Player.move()
 
-    # Update Rune Timer (Win Condition)
-    game_timer -= dt
-    if game_timer <= 0:
-        game_timer = 0
-        game_state = "WIN"
+    ## --- UPDATES --- ##
+    Player.update()
+    Zombies.update(Player.rect)
+    Projectiles.update()
 
-    # Spawn Zombies
+    # Spawn New Zombies
     spawn_timer += dt
     if spawn_timer >= spawn_interval:
         spawn_timer = 0.0
         spawn_zombie()
 
-    # Update
-    Player.update()
-    Zombies.update(Player.rect)
-    Projectiles.update()
+    # Projectiles Do Damage
+    for projectile in Projectiles:
+        if projectile.projectile_type == "Fireball":
+            if Player.rect.colliderect(projectile.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
+                Player.hp -= 0.5
+                invulnerable_timer = INVULNERABILITY_DURATION
+                projectile.die()
 
     # Zombies Attack
-    if invulnerable_timer > 0:
-        invulnerable_timer -= dt
     for zombie in Zombies:
         if zombie.type == "punchy":
             if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
@@ -419,16 +434,24 @@ while Running:
             if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
                 zombie.attack(Player.rect)  # zombie attempts to attack.
                 invulnerable_timer = INVULNERABILITY_DURATION
-
         # Check if player lost
         if Player.hp <= 0:
             Player.hp = 0
             game_state = "LOSE"
-        break # No clue why this is outside, but I'm not going to mess with it
+            break
+
+    # Update Timers
+    if invulnerable_timer > 0:
+        invulnerable_timer -= dt
+    game_timer -= dt
+    if game_timer <= 0:
+        game_timer = 0
+        game_state = "WIN"
 
     ## --- DRAWING --- ##
     window.fill((255, 255, 255))
 
+    # Draw Game
     if game_state == "PLAYING":
         window.blit(Player.image, Player.rect)
         Zombies.draw(window)
@@ -439,17 +462,16 @@ while Running:
         seconds = int(game_timer % 60)
         timer_surface = font.render("Charm School - Time Left: " + str(minutes) + ":" + str(seconds) + " | Hearts: " + str(Player.hp), True,(10,52,99),(255,255,255))
         window.blit(timer_surface, (20, 20))
-
+    # Draw Win Message
     elif game_state == "WIN":
         win_surface = font.render("YOU WIN! RUNE UNLOCKED!", True, (34, 139, 34))
         win_rect = win_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
         window.blit(win_surface, win_rect)
-
+    # Draw Lose Message
     elif game_state == "LOSE":
         lose_surface = font.render("YOU LOSE! GAME OVER", True, (180, 30, 30))
         lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
         window.blit(lose_surface, lose_rect)
-
     pygame.display.update()
 
 # =========================================================================
