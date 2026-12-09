@@ -30,9 +30,9 @@ JOYSTICK_Y = AnalogInput(A5)
 
 B_SHIELD = Button(2) # upper left
 LED_SHIELD = DigitalOutput(3)
-B_MELEE = Button(4) # lower left
+B_MELEE = Button(4) # upper right
 LED_MELEE = DigitalOutput(5)
-B_RANGE = Button(7) # upper right
+B_RANGE = Button(7) # lower left
 LED_RANGE = DigitalOutput(6)
 B_DASH = Button(8) # lower right
 LED_DASH = DigitalOutput(9)
