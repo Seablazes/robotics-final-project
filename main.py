@@ -106,6 +106,7 @@ class Player(pygame.sprite.Sprite):
         self.anim_idle = Animation(PLAYER_SPRITES / "idle", "idle", 2, 0.15)
         self.anim_shield = Animation(PLAYER_SPRITES / "shield", "shield", 3, 0.3)
         self.anim_melee = Animation(PLAYER_SPRITES / "melee", "melee", 5, 0.5)
+        self.anim_hurt = Animation(PLAYER_SPRITES / "shield", "shield", 3, 0.3) # placeholder
 
         # Initial animation
         self.anim_current = self.anim_idle.frames
@@ -179,6 +180,16 @@ class Player(pygame.sprite.Sprite):
                 self.dash_ready = False # Start dash cooldown
                 self.is_dashing = True  # For update function
 
+    # Cass has been hit!
+    def hit(self):
+        global invulnerable_timer
+        if invulnerable_timer > 0 or self.is_blocking or self.is_dashing:
+            pass # girl is invulnerable
+        else:
+            self.change_animation(self.anim_hurt)
+            self.hp -= 0.5
+            invulnerable_timer = INVULNERABILITY_DURATION
+
     # Regular movement functions
     def move(self):
         self.rect.x += self.speed * self.facing_x * dt
@@ -189,6 +200,8 @@ class Player(pygame.sprite.Sprite):
         self.anim_index += self.anim_rate
         if self.anim_index >= len(self.anim_current):
             self.anim_index = 0
+            if self.anim_current == self.anim_hurt.frames:
+                self.change_animation(self.anim_idle) # hurt animation can be interrupted
         self.image = self.anim_current[int(self.anim_index)]
 
         # Update melee attack
@@ -241,28 +254,50 @@ class Player(pygame.sprite.Sprite):
 
 ## --- ZOMBIES --- ##
 class Zombie(pygame.sprite.Sprite):
-    def __init__(self, image_path, zombie_type, pos):
+    def __init__(self, zombie_type, pos):
         super().__init__()
-        self.image = pygame.image.load(image_path).convert_alpha()
-        self.image = pygame.transform.scale(self.image, (100, 100))
-        self.rect = self.image.get_frect(center=pos)
         self.type = zombie_type
-        # Used for positioning
-        self.facing_x = 0  # Used for attack positioning
-        self.facing_y = 0
         # Stats for zombies
         self.hp = 2
         if zombie_type == "punchy":
-            self.speed = 100   # A bit slower than Cass
+            self.speed = 90  # A bit slower than Cass
+            self.animation_rate = 0.3
         elif zombie_type == "longy":
-            self.speed = 20    # Slow / mostly stationary
+            self.speed = 20  # Slow / mostly stationary
             self.attack_x = 0  # direction of attack not bound to facing
             self.attack_y = 0
+            self.animation_rate = 0.3
         elif zombie_type == "dashy":
-            self.speed = 260   # Fast
+            self.speed = 260  # Fast
+            self.animation_rate = 0.5
+
+        # Load animations
+        self.anim_move_left = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
+        self.anim_move_right = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
+        self.anim_move_right.flip_frames()
+        self.anim_attack = Animation(IMAGES_DIR / self.type, f"{self.type}_attack", 3, 0.3)
+
+        # Initial animation
+        self.anim_current = self.anim_move_right.frames
+        self.anim_rate = self.anim_move_right.rate  # set initial animation frame rate
+        self.anim_index = 0  # tracker for current image
+        self.image = self.anim_current[self.anim_index]  # set initial image
+        self.rect = self.image.get_frect(center=pos)
+        self.animation_cycle_done = False
+        # Used for positioning
+        self.facing_x = 0
+        self.facing_y = 0
+        # Used for attacking
         self.is_attacking = False
+        self.current_attack_duration = 0
         self.attack_cd_frame_count = 0
         self.on_cooldown = False
+
+    # Change animations
+    def change_animation(self, target: Animation):
+        self.anim_current = target.frames
+        self.anim_rate = target.rate
+        self.anim_index = 0
 
     def hit(self, hit_rect):
         if self.rect.colliderect(hit_rect):
@@ -272,75 +307,81 @@ class Zombie(pygame.sprite.Sprite):
                 self.kill()
 
     def move_towards_player(self, player_rect):
-        if self.rect.centerx < player_rect.centerx: # Player to the right
-            self.rect.centerx += self.speed * dt
-            self.facing_x = RIGHT
-        elif self.rect.centerx > player_rect.centerx: # Player to the left
-            self.rect.centerx -= self.speed * dt
-            self.facing_x = LEFT
-        if self.rect.centery < player_rect.centery: # Player below zombie
-            self.rect.centery += self.speed * dt
-            self.facing_y = DOWN
-        elif self.rect.centery > player_rect.centery: # Player above zombie
-            self.rect.centery -= self.speed * dt
-            self.facing_y = UP
+        # move towards player x
+        if self.rect.centerx < player_rect.centerx: self.facing_x = RIGHT
+        elif self.rect.centerx > player_rect.centerx: self.facing_x = LEFT
+        # move towards player y
+        if self.rect.centery < player_rect.centery: self.facing_y = DOWN
+        elif self.rect.centery > player_rect.centery: self.facing_y = UP
+        # stop that weird bugging out the zombies do
+        if player_rect.left - 20 <= self.rect.centerx <= player_rect.right + 20: self.facing_x = 0
+        if player_rect.top - 20 <= self.rect.centerx <= player_rect.bottom + 20: self.facing_y = 0
+        # move for real
+        self.rect.centerx += self.facing_x * self.speed * dt
+        self.rect.centery += self.facing_y * self.speed * dt
 
     # Zombie attack-related methods
     def start_attack_cooldown(self):
         self.on_cooldown = True
-    def attack(self, player_rect):
-        if not self.on_cooldown:
+    def ready_attack(self):
+        if not self.on_cooldown and not self.is_attacking:
             self.is_attacking = True
+            self.change_animation(self.anim_attack)
+
+    def update(self, player_rect):
+        initial_facing_x = self.facing_x
+
+        # Animate self
+        self.anim_index += self.anim_rate
+        if self.anim_index >= len(self.anim_current):
+            self.anim_index = 0
+            self.animation_cycle_done = True
+        else:
+            self.animation_cycle_done = False
+        self.image = self.anim_current[int(self.anim_index)]
+
+        # Move if not attacking
+        if not self.is_attacking:
             if self.type == "punchy":
-                # animation goes here
-                Player.hp -= 0.5
+                self.move_towards_player(player_rect)
             elif self.type == "longy":
-                # Position fireball left/right
-                if player_rect.top - 20 <= self.rect.centerx <= player_rect.bottom + 20:
-                    self.attack_x = 0
-                elif self.rect.centerx < player_rect.centerx:
-                    self.attack_x = RIGHT
-                elif self.rect.centerx > player_rect.centerx:
-                    self.attack_x = LEFT
-                # Position fireball top/bottom
-                if player_rect.right - 20 <= self.rect.centery <= player_rect.left + 20:
-                    self.attack_y = 0
-                elif self.rect.centery < player_rect.centery:
-                    self.attack_y = DOWN
-                elif self.rect.centery > player_rect.centery:
-                    self.attack_y = UP
-                # Summon fireball
-                Projectiles.add(Fireball((self.rect.centerx, self.rect.centery),
-                         (self.attack_x, self.attack_y)))
+                # moves into view
+                if self.rect.centery <= 100:
+                    self.rect.centery += self.speed * dt
+                elif self.rect.centery >= WINDOW_HEIGHT - 100:
+                    self.rect.centery -= self.speed * dt
+                if self.rect.centerx <= 100:
+                    self.rect.centerx += self.speed * dt
+                elif self.rect.centerx >= WINDOW_WIDTH - 100:
+                    self.rect.centerx -= self.speed * dt
+                # has a small chance of moving towards the player
+                if random.randint(0, 5) == 5:
+                    self.move_towards_player(player_rect)
             elif self.type == "dashy":
-                Player.hp -= 0.5
-                # Run away!
+                if self.on_cooldown:
+                    # Runs away if not seeking to Kill
+                    self.rect.centerx += self.speed * self.facing_x * dt
+                    self.rect.centery += self.speed * self.facing_y * dt
+                else:
+                    self.move_towards_player(player_rect)
+        # If attacking, check if the current animation is done yet.
+        elif self.animation_cycle_done:
+            # Deals damage
+            if self.type == "punchy" or self.type == "dashy":
+                if self.rect.colliderect(Player.rect):
+                    Player.hit()
+            elif self.type == "longy":
+                # Summon fireball, with slight offset so it generates at his mouth lol
+                Projectiles.add(Fireball((self.rect.centerx, self.rect.centery - 5), Player.rect))
+            # Prepare to run away if dashy
+            if self.type == "dashy":
                 self.facing_x = random.choice([LEFT, 0, RIGHT])
                 if self.facing_x == 0: self.facing_y = random.choice([UP, DOWN])
                 else: self.facing_y = random.choice([UP, 0, DOWN])
+            # cannot attack for the next few frames due to the cooldown
             self.is_attacking = False
             self.on_cooldown = True
-
-    def update(self, player_rect):
-        # Move
-        if self.type == "punchy":
-            self.move_towards_player(player_rect)
-        elif self.type == "longy":
-            # moves into view
-            if self.rect.centerx <= 100: self.rect.centerx += self.speed * dt
-            elif self.rect.centerx >= WINDOW_WIDTH - 100: self.rect.centerx -= self.speed * dt
-            if self.rect.centery <= 100: self.rect.centery += self.speed * dt
-            elif self.rect.centery >= WINDOW_HEIGHT - 100: self.rect.centery -= self.speed * dt
-            # has a small chance of moving towards the player
-            if random.randint(0, 3) == 3:
-                self.move_towards_player(player_rect)
-        elif self.type == "dashy":
-            if self.on_cooldown:
-                # Runs away if not seeking to Kill
-                self.rect.centerx += self.speed * self.facing_x * dt
-                self.rect.centery += self.speed * self.facing_y * dt
-            else:
-                self.move_towards_player(player_rect)
+            self.change_animation(self.anim_move_left)
 
         # Manage attack cooldown
         if self.on_cooldown:
@@ -350,14 +391,34 @@ class Zombie(pygame.sprite.Sprite):
                 self.on_cooldown = False
                 self.attack_cd_frame_count = 0
 
+        # Change animation direction when movement direction changes
+        if self.facing_x != initial_facing_x:
+            if self.facing_x == RIGHT:
+                self.change_animation(self.anim_move_right)
+            elif self.facing_x == LEFT:
+                self.change_animation(self.anim_move_left)
+
 class Fireball(pygame.sprite.Sprite): # Projectiles
-    def __init__(self, pos : tuple, direction : tuple):
+    def __init__(self, pos : tuple, target_rect):
         super().__init__()
+        self.projectile_type = "Fireball"
         self.image = pygame.image.load(IMAGES_DIR / 'cass.png').convert_alpha()
         self.image = pygame.transform.scale(self.image, (80, 80))
         self.rect = self.image.get_frect(center=pos)
-        self.direction = direction
-        self.projectile_type = "Fireball"
+        # Position fireball left/right
+        if target_rect.top - 20 <= self.rect.centerx <= target_rect.bottom + 20:
+            self.direction = [0]
+        elif self.rect.centerx < target_rect.centerx:
+            self.direction = [RIGHT]
+        elif self.rect.centerx > target_rect.centerx:
+            self.direction = [LEFT]
+        # Position fireball top/bottom
+        if target_rect.right - 20 <= self.rect.centery <= target_rect.left + 20:
+            self.direction.append(0)
+        elif self.rect.centery < target_rect.centery:
+            self.direction.append(DOWN)
+        elif self.rect.centery > target_rect.centery:
+            self.direction.append(UP)
 
     def update(self):
         # Move in direction
@@ -413,15 +474,12 @@ def spawn_zombie():
     chance = random.randint(1, 100)
     if chance <= 60:  # 1 to 60 = 60% chance
         z_type = "punchy"
-        img_path = IMAGES_DIR / "punchy.png"
     elif chance <= 85:  # 61 to 85 = 25% chance
         z_type = "longy"
-        img_path = IMAGES_DIR / "longy.png"
     else:  # 86 to 100 = 15% chance
         z_type = "dashy"
-        img_path = IMAGES_DIR / "dashy.png"
 
-    Zombies.add(Zombie(img_path, z_type, position))
+    Zombies.add(Zombie(z_type, position))
 
 # =========================================================================
 # GAME LOOP
@@ -515,16 +573,14 @@ while Running:
         # Zombies Attack
         for zombie in Zombies:
             if zombie.type == "punchy":
-                if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
-                    zombie.attack(Player.rect)  # zombie attempts to attack.
-                    invulnerable_timer = INVULNERABILITY_DURATION  # TODO: make it so that it only starts whenever player is hit
+                if Player.rect.colliderect(zombie.rect):
+                    zombie.ready_attack()  # zombie attempts to attack.
             elif zombie.type == "longy":
                 # Longy always tries to attack regardless of player distance
-                zombie.attack(Player.rect)
+                zombie.ready_attack()
             elif zombie.type == "dashy":
-                if Player.rect.colliderect(zombie.rect) and invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
-                    zombie.attack(Player.rect)  # zombie attempts to attack.
-                    invulnerable_timer = INVULNERABILITY_DURATION
+                if Player.rect.colliderect(zombie.rect):
+                    zombie.ready_attack()  # zombie attempts to attack.
             # Check if player lost
             if Player.hp <= 0 and game_state != "WIN":
                 Player.hp = 0
