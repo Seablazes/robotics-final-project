@@ -63,6 +63,7 @@ RIGHT = 1 # towards WINDOW_WIDTH
 ## --- GAME CONSTANTS --- ##
 PLAYER_MAX_BLOCKING_FRAMES = 60
 PLAYER_MAX_DASHING_FRAMES = 10
+PLAYER_MAX_DASH_CD = 30
 PLAYER_MELEE_DURATION = 10
 ZOMBIE_MAX_CD_FRAMES = 120
 INVULNERABILITY_DURATION = 1.0 # invulnerability after being attacked
@@ -134,7 +135,6 @@ class Player(pygame.sprite.Sprite):
         self.dash_direction = (0,0)
         self.dash_frame_counter = 0
         self.dash_cd_frame_count = 0
-        self.dash_cd_max_frames = 30
 
         # Block
         self.block_ready = True
@@ -171,14 +171,12 @@ class Player(pygame.sprite.Sprite):
 
     # Starts dash
     def start_dash(self):
-        # Only dash when cooldown is done, and not doing the other stuff
-        if self.dash_ready and not self.is_blocking and not self.is_melee_attacking:
-            self.dash_direction = (self.facing_x, self.facing_y)
-            if self.dash_direction == (0, 0): #not moving
-                pass #don't dash if not moving
-            else:
-                self.dash_ready = False # Start dash cooldown
-                self.is_dashing = True  # For update function
+        self.dash_direction = (self.facing_x, self.facing_y)
+        if self.dash_direction == (0, 0): #not moving
+            pass #don't dash if not moving
+        else:
+            self.dash_ready = False # Start dash cooldown
+            self.is_dashing = True  # For update function
 
     # Cass has been hit!
     def hit(self):
@@ -245,7 +243,7 @@ class Player(pygame.sprite.Sprite):
         # Cooldown once dash has ended
         if not self.dash_ready and not self.is_dashing:
             self.dash_cd_frame_count += 1
-            if self.dash_cd_frame_count >= self.dash_cd_max_frames:
+            if self.dash_cd_frame_count >= PLAYER_MAX_DASH_CD:
                 self.dash_cd_frame_count = 0
                 self.dash_ready = True
 
@@ -486,11 +484,10 @@ def spawn_zombie():
 # =========================================================================
 while Running:
     dt = clock.tick(MAX_FPS) / 1000 # Get time between frames in ms
-
-    ## --- INPUTS --- ##
     for event in pygame.event.get():
         if event.type == pygame.QUIT: Running = False
 
+    ## --- GAME LOOP --- ##
     if game_state == "PLAYING":
         x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
 
@@ -507,7 +504,8 @@ while Running:
 
         # Dash
         if B_DASH.is_toggled():
-            Player.start_dash()
+            if not Player.is_dashing and not Player.is_melee_attacking and not Player.is_blocking:
+                Player.start_dash()
 
         # Regular movement
         if not Player.is_dashing and not Player.is_blocking and not Player.is_melee_attacking:
