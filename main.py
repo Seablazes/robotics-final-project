@@ -81,6 +81,8 @@ FIREBALL_SPEED = 100 # movement speed of Longy's projectiles
 POWERUP_DURATION = 5.0
 POWERUP_DISAPPEAR_TIME = 4.0
 
+GAME_DURATION = 30.0
+
 # =========================================================================
 # CLASSES
 # =========================================================================
@@ -586,7 +588,7 @@ background_image = pygame.image.load(IMAGES_DIR / "background.png").convert_alph
 font = pygame.font.SysFont("arial", 20)
 
 ## --- SPRITES --- ##
-Player = Player((640, 360))
+Player = Player((WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2))
 Zombies = pygame.sprite.Group()
 Projectiles = pygame.sprite.Group()
 Powerups = pygame.sprite.Group()
@@ -602,10 +604,27 @@ Obstacles.add(Obstacle("backpack.png", (412,200)))
 
 ## --- GAME TIMERS --- ##
 clock = pygame.Clock()
-invulnerable_timer = 0.0  # Not instant death when touch zombie
+
+invulnerable_timer = 0.0 # not instant death when touch zombie
 spawn_timer = 0.0
-spawn_interval = 2.0      # Spawns a zombie every 2 seconds
-game_timer = 30.0         # 5 minutes = 300 seconds (change to 15.0 for quick testing)
+spawn_interval = 2.0     # every 2 seconds
+game_timer = GAME_DURATION
+
+def start_game():
+    global invulnerable_timer, spawn_timer, spawn_interval, game_timer, Zombies, Projectiles
+    for z in Zombies:
+        Zombies.remove(z)
+        z.kill()
+    for p in Projectiles:
+        Projectiles.remove(p)
+        p.kill()
+    invulnerable_timer = 0.0 # not instant death when touch zombie
+    spawn_timer = 0.0
+    spawn_interval = 2.0     # every 2 seconds
+    game_timer = GAME_DURATION
+    Player.hp = 5.0          # 5 hearts (10 hits)
+    Player.rect.center = (WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2)
+start_game()
 
 Running = True
 
@@ -843,14 +862,22 @@ while Running:
 
     # Draw Win Message
     elif game_state == "WIN":
-        win_surface = font.render("YOU WIN! RUNE UNLOCKED!", True, (34, 139, 34))
-        win_rect = win_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
-        window.blit(win_surface, win_rect)
+        if B_DASH.is_toggled():
+            start_game()
+            game_state = "PLAYING"
+        else:
+            win_surface = font.render("YOU WIN!", True, (34, 139, 34))
+            win_rect = win_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
+            window.blit(win_surface, win_rect)
     # Draw Lose Message
     elif game_state == "LOSE":
-        lose_surface = font.render("YOU LOSE! GAME OVER", True, (180, 30, 30))
-        lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
-        window.blit(lose_surface, lose_rect)
+        if B_DASH.is_toggled():
+            start_game()
+            game_state = "PLAYING"
+        else:
+            lose_surface = font.render("YOU LOSE! GAME OVER", True, (180, 30, 30))
+            lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
+            window.blit(lose_surface, lose_rect)
     # Draw Cutscenes
     elif game_state == "OP1":
         window.blit(op_1, (0, 0))
@@ -871,7 +898,16 @@ while Running:
     elif game_state == "OP5":
         window.blit(op_5, (0, 0))
         if B_DASH.is_toggled():
-            game_state = "PLAYING"
+            fadeout = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT))
+            fadeout = fadeout.convert()
+            fadeout.fill((25,9,46))
+            for i in range(255):
+                fadeout.set_alpha(i)
+                window.blit(fadeout, (0, 0))
+                pygame.display.update()
+            game_state = "TUTORIAL1"
+    elif game_state == "TUTORIAL1":
+        game_state = "PLAYING"
     pygame.display.update()
 
 # =========================================================================
