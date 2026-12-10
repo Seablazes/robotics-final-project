@@ -664,7 +664,6 @@ op_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "
 win_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "win.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 lose_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "lose.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 
-game_state = "OP1"
 #cutscene_timer = 3.0 # seconds per slide pls change it na lang
 
 # =========================================================================
