@@ -491,7 +491,7 @@ class Zombie(pygame.sprite.Sprite):
             self.kill()
 
 class Fireball(pygame.sprite.Sprite): # Projectiles
-    def __init__(self, x, y, target_rect):
+    def __init__(self, fireball_x, fireball_y, target_rect):
         super().__init__()
         self.projectile_type = "Fireball"
         # Position fireball left/right
