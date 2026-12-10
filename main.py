@@ -331,6 +331,7 @@ class Zombie(pygame.sprite.Sprite):
             self.hp -= 1
             if self.hp <= 0:
                 self.change_animation(self.anim_die)
+                spawn_powerup(self.rect.center)
 
     def move_towards_player(self, player_rect):
         # move towards player x
