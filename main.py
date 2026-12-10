@@ -243,8 +243,23 @@ class Player(pygame.sprite.Sprite):
 
     # Regular movement functions
     def move(self):
-        self.rect.x += self.speed * self.facing_x * dt
-        self.rect.y += self.speed * self.facing_y * dt
+        dx = self.speed * self.facing_x * dt
+        dy = self.speed * self.facing_y * dt
+        self.move_with_obstacles(dx, dy)
+
+    def move_with_obstacles(self, dx, dy):
+        if self.phasing or self.is_dashing:
+            self.rect.x += dx
+            self.rect.y += dy
+            return
+        self.rect.x += dx
+        self.rect.y += dy
+        for obstacle in Obstacles:
+            if self.rect.colliderect(obstacle.rect):
+                if dx > 0: self.rect.right = obstacle.rect.left
+                elif dx < 0: self.rect.left = obstacle.rect.right
+                if dy > 0:  self.rect.bottom = obstacle.rect.top
+                elif dy < 0: self.rect.top = obstacle.rect.bottom
 
     def update(self):
         # Animate current thing
