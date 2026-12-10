@@ -302,26 +302,26 @@ class Player(pygame.sprite.Sprite):
                 self.block_cd_max_frames = 0
                 self.block_ready = True
 
-            # Update dash
-            if self.is_dashing:
-                # Move in the correct direction, totally disregarding obstacles
-                if self.dash_direction[0] != 0:  # move left/right
-                    self.rect.x += self.dash_speed * self.dash_direction[0] * dt
-                if self.dash_direction[1] != 0:  # move up/down
-                    self.rect.y += self.dash_speed * self.dash_direction[1] * dt
-                # Dash damage: each zombie can only be hit once per dash
-                if self.active_powerup == "dash_damage":
-                    for enemy in list(Zombies):
-                        if enemy.rect.colliderect(self.rect) and enemy not in self.dash_hit_zombies:
-                            self.dash_hit_zombies.add(enemy)
-                            enemy.hit(self.rect, 1)
-            # Update frame count
-            self.dash_frame_counter += 1
-            # If dashing for a whole lotta frames, stop
-            if self.dash_frame_counter >= PLAYER_MAX_DASHING_FRAMES:
-                self.is_dashing = False
-                self.dash_frame_counter = 0
-                self.facing_x, self.facing_y = 0, 0
+        # Update dash
+        if self.is_dashing:
+            # Move in the correct direction, totally disregarding obstacles
+            if self.dash_direction[0] != 0:  # move left/right
+                self.rect.x += self.dash_speed * self.dash_direction[0] * dt
+            if self.dash_direction[1] != 0:  # move up/down
+                self.rect.y += self.dash_speed * self.dash_direction[1] * dt
+            # Dash damage: each zombie can only be hit once per dash
+            if self.active_powerup == "dash_damage":
+                for enemy in list(Zombies):
+                    if enemy.rect.colliderect(self.rect) and enemy not in self.dash_hit_zombies:
+                        self.dash_hit_zombies.add(enemy)
+                        enemy.hit(self.rect, 1)
+        # Update frame count
+        self.dash_frame_counter += 1
+        # If dashing for a whole lotta frames, stop
+        if self.dash_frame_counter >= PLAYER_MAX_DASHING_FRAMES:
+            self.is_dashing = False
+            self.dash_frame_counter = 0
+            self.facing_x, self.facing_y = 0, 0
         # Cooldown once dash has ended
         if not self.dash_ready and not self.is_dashing:
             self.dash_cd_frame_count += 1
