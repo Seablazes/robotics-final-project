@@ -495,9 +495,9 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         super().__init__()
         self.projectile_type = "Fireball"
         # Position fireball left/right
-        if target_rect.top - 20 <= x <= target_rect.bottom + 20: self.direction = [0]
-        elif x < target_rect.centerx: self.direction = [RIGHT]
-        elif x > target_rect.centerx: self.direction = [LEFT]
+        if target_rect.top - 20 <= fireball_x <= target_rect.bottom + 20: self.direction = [0]
+        elif fireball_x < target_rect.centerx: self.direction = [RIGHT]
+        elif fireball_x > target_rect.centerx: self.direction = [LEFT]
         # Position fireball top/bottom
         if target_rect.right - 20 <= y <= target_rect.left + 20:
             if self.direction[0] != 0: self.direction.append(0) # horizontal
