@@ -326,7 +326,7 @@ class Zombie(pygame.sprite.Sprite):
         self.anim_rate = target.rate
         self.anim_index = 0
 
-    def hit(self, hit_rect):
+    def hit(self, hit_rect, damage=1):
         if self.rect.colliderect(hit_rect):
             self.hp -= damage
             if self.hp <= 0 and self.anim_current != self.anim_die.frames:
