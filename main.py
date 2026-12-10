@@ -747,7 +747,7 @@ while Running:
         # Draw Rune Timer (Top Left)
         minutes = int(game_timer // 60)
         seconds = int(game_timer % 60)
-        timer_surface = font.render("Time Left: " + str(minutes) + ":" + str(seconds), True,(25,9,46),(174,163,223,128))
+        timer_surface = font.render("Time Left: " + str(minutes) + ":" + str(seconds), True,(25,9,46),(174,163,223))
         window.blit(timer_surface, (20, 20))
 
         # Draw 5 Hearts
