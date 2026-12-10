@@ -520,7 +520,7 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         # Animate
         self.anim_index = 0
         self.image = self.anim_fireball.frames[0]
-        self.rect = self.image.get_frect(center=(x, y))
+        self.rect = self.image.get_frect(center=(fireball_x, fireball_y))
     def update(self):
         # Animate
         self.anim_index += self.anim_fireball.rate
