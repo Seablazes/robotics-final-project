@@ -569,6 +569,19 @@ def spawn_powerup(pos):
     # 50% chance that nothing drops
     if random.randint(1, 100) <= 50:
         return
+    # These percentages are conditional on a power-up dropping
+    chance = random.randint(1, 100)
+
+    if chance <= 10:
+        powerup_type = "health"  # 10% of drops
+    elif chance <= 40:
+        powerup_type = "strength"  # 30% of drops
+    elif chance <= 70:
+        powerup_type = "phasing"  # 30% of drops
+    else:
+        powerup_type = "dash_damage"  # 30% of drops
+
+    Powerups.add(PowerUp(powerup_type, pos))
 
 ## --- HEARTS ---- ##
 heart_scale = 0.4
