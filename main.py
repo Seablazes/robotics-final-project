@@ -75,6 +75,7 @@ PLAYER_MAX_DASHING_FRAMES = 10
 PLAYER_MAX_DASH_CD = 30
 PLAYER_MELEE_DURATION = 10
 ZOMBIE_MAX_CD_FRAMES = 120
+PLAYER_DASH_SPEED = 600
 INVULNERABILITY_DURATION = 1.0 # invulnerability after being attacked
 FIREBALL_SPEED = 100 # movement speed of Longy's projectiles
 POWERUP_DURATION = 5.0
@@ -147,7 +148,6 @@ class Player(pygame.sprite.Sprite):
         # Dash
         self.dash_ready = True
         self.is_dashing = False
-        self.dash_speed = 500
         self.dash_direction = (0,0)
         self.dash_frame_counter = 0
         self.dash_cd_frame_count = 0
@@ -201,8 +201,8 @@ class Player(pygame.sprite.Sprite):
             Player.melee_ready = True # Interrupt melee
             Player.is_melee_attacking = False
             Player.melee_frame_counter = 0
-            self.dash_ready = False # Start dash cooldown
             self.dash_hit_zombies.clear()
+            self.dash_ready = False # Start dash cooldown
             self.is_dashing = True  # For update function
 
     # Cass has been hit!
@@ -274,7 +274,8 @@ class Player(pygame.sprite.Sprite):
             if self.anim_current == self.anim_hurt.frames:
                 self.change_animation(self.anim_idle) # hurt animation can be interrupted
         self.image = self.anim_current[int(self.anim_index)]
-        # if phasing: self.image.set_alpha(128)
+        if self.active_powerup == "phasing": self.image.set_alpha(128)
+        else: self.image.set_alpha(255)
 
         # Update melee attack
         if self.is_melee_attacking:
@@ -306,15 +307,16 @@ class Player(pygame.sprite.Sprite):
         if self.is_dashing:
             # Move in the correct direction, totally disregarding obstacles
             if self.dash_direction[0] != 0:  # move left/right
-                self.rect.x += self.dash_speed * self.dash_direction[0] * dt
+                self.rect.x += PLAYER_DASH_SPEED * self.dash_direction[0] * dt
             if self.dash_direction[1] != 0:  # move up/down
-                self.rect.y += self.dash_speed * self.dash_direction[1] * dt
+                self.rect.y += PLAYER_DASH_SPEED * self.dash_direction[1] * dt
             # Dash damage: each zombie can only be hit once per dash
             if self.active_powerup == "dash_damage":
                 for enemy in list(Zombies):
                     if enemy.rect.colliderect(self.rect) and enemy not in self.dash_hit_zombies:
                         self.dash_hit_zombies.add(enemy)
                         enemy.hit(self.rect, 1)
+
         # Update frame count
         self.dash_frame_counter += 1
         # If dashing for a whole lotta frames, stop
