@@ -499,7 +499,7 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         elif fireball_x < target_rect.centerx: self.direction = [RIGHT]
         elif fireball_x > target_rect.centerx: self.direction = [LEFT]
         # Position fireball top/bottom
-        if target_rect.right - 20 <= y <= target_rect.left + 20:
+        if target_rect.right - 20 <= fireball_y <= target_rect.left + 20:
             if self.direction[0] != 0: self.direction.append(0) # horizontal
             else: self.direction.append(random.choice([UP, DOWN]))
         elif fireball_y < target_rect.centery: self.direction.append(DOWN)
