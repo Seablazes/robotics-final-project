@@ -850,7 +850,7 @@ while Running:
         lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
         window.blit(lose_surface, lose_rect)
     # Draw Cutscenes
-    if game_state == "OP1":
+    elif game_state == "OP1":
         window.blit(op_1, (0, 0))
         if B_DASH.is_toggled():
             game_state = "OP2"
