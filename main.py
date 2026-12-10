@@ -564,6 +564,12 @@ def spawn_zombie():
 
     Zombies.add(Zombie(z_type, position))
 
+## --- POWERUPS --- ##
+def spawn_powerup(pos):
+    # 50% chance that nothing drops
+    if random.randint(1, 100) <= 50:
+        return
+
 ## --- HEARTS ---- ##
 heart_scale = 0.4
 heart_full = pygame.image.load(IMAGES_DIR / "heart" / "full_heart.png").convert_alpha()
