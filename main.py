@@ -1,8 +1,9 @@
 """
-Program Name:
+Program Name: Charm School Apocalypse
 Programmer/s: Caylie del Rosario, Soph Kawada, Abri Wisco, Sam Zantua
 
-Description: TODO: fix game
+Description:
+Game where zombies have taken over your school and you have to fight them
 """
 
 from sys import exit
@@ -14,8 +15,16 @@ import random
 # =========================================================================
 # CONSTANTS
 # =========================================================================
+# For rendering the window
 WINDOW_WIDTH = 1280
 WINDOW_HEIGHT = 720
+
+# For positioning in-game objects
+GAME_AREA_TOP = 200
+GAME_AREA_BOTTOM = 720
+GAME_AREA_LEFT = 0
+GAME_AREA_RIGHT = 1280
+
 MAX_FPS = 60
 
 ## --- FILE DIRECTORIES --- ##
@@ -180,6 +189,10 @@ class Player(pygame.sprite.Sprite):
         if self.dash_direction == (0, 0): #not moving
             pass #don't dash if not moving
         else:
+            Player.end_block() # Interrupt block
+            Player.melee_ready = True # Interrupt melee
+            Player.is_melee_attacking = False
+            Player.melee_frame_counter = 0
             self.dash_ready = False # Start dash cooldown
             self.is_dashing = True  # For update function
 
@@ -206,11 +219,13 @@ class Player(pygame.sprite.Sprite):
             if self.anim_current == self.anim_hurt.frames:
                 self.change_animation(self.anim_idle) # hurt animation can be interrupted
         self.image = self.anim_current[int(self.anim_index)]
+        # if phasing: self.image.set_alpha(128)
 
         # Update melee attack
         if self.is_melee_attacking:
             self.melee_frame_counter += 1
             if self.melee_frame_counter >= PLAYER_MELEE_DURATION:
+                # End melee attack
                 for enemy in Zombies: # should only hit nearby zombies
                     enemy.hit(self.melee_range_box)
                 self.melee_ready = True
@@ -254,6 +269,9 @@ class Player(pygame.sprite.Sprite):
                 self.dash_ready = True
 
         self.rect.clamp_ip(window.get_rect()) # Edge detection
+        # Don't leave the building just yet
+        if self.rect.centery <= GAME_AREA_TOP: self.rect.centery = GAME_AREA_TOP
+
         self.melee_range_box.center = (self.rect.centerx, self.rect.centery)  # Melee range box follows player
 
 ## --- ZOMBIES --- ##
@@ -282,6 +300,7 @@ class Zombie(pygame.sprite.Sprite):
         self.anim_attack = Animation(IMAGES_DIR / self.type, f"{self.type}_attack", 3, 0.3)
         self.anim_attack_flipped = Animation(IMAGES_DIR / self.type, f"{self.type}_attack", 3, 0.3)
         self.anim_attack_flipped.flip_horizontal()
+        self.anim_die = Animation(IMAGES_DIR, "pop", 2, 0.3)
 
         # Initial animation
         self.anim_current = self.anim_move_right.frames
@@ -311,8 +330,7 @@ class Zombie(pygame.sprite.Sprite):
         if self.rect.colliderect(hit_rect):
             self.hp -= 1
             if self.hp <= 0:
-                Zombies.remove(self)
-                self.kill()
+                self.change_animation(self.anim_die)
 
     def move_towards_player(self, player_rect):
         # move towards player x
@@ -327,6 +345,8 @@ class Zombie(pygame.sprite.Sprite):
         # move for real
         self.rect.centerx += self.facing_x * self.speed * dt
         self.rect.centery += self.facing_y * self.speed * dt
+        # avoid going onto the back wall of the room
+        if self.rect.centery <= GAME_AREA_TOP: self.rect.centery = GAME_AREA_TOP
 
     # Zombie attack-related methods
     def start_attack_cooldown(self):
@@ -349,19 +369,19 @@ class Zombie(pygame.sprite.Sprite):
             self.animation_cycle_done = False
         self.image = self.anim_current[int(self.anim_index)]
 
-        # Move if not attacking
-        if not self.is_attacking:
+        # Move if not attacking or dying
+        if not self.is_attacking and not self.anim_current == self.anim_die:
             if self.type == "punchy":
                 self.move_towards_player(player_rect)
             elif self.type == "longy":
                 # moves into view
-                if self.rect.centery <= 100:
+                if self.rect.centery <= GAME_AREA_TOP + 100:
                     self.rect.centery += self.speed * dt
-                elif self.rect.centery >= WINDOW_HEIGHT - 100:
+                elif self.rect.centery >= GAME_AREA_BOTTOM - 100:
                     self.rect.centery -= self.speed * dt
-                if self.rect.centerx <= 100:
+                if self.rect.centerx <= GAME_AREA_LEFT + 100:
                     self.rect.centerx += self.speed * dt
-                elif self.rect.centerx >= WINDOW_WIDTH - 100:
+                elif self.rect.centerx >= GAME_AREA_RIGHT - 100:
                     self.rect.centerx -= self.speed * dt
                 # has a small chance of moving towards the player
                 if random.randint(0, 5) == 5:
@@ -406,6 +426,11 @@ class Zombie(pygame.sprite.Sprite):
                 self.change_animation(self.anim_move_right)
             else:
                 self.change_animation(self.anim_move_left)
+
+        # Die dramatically
+        if self.image == self.anim_die.frames[1]:
+            Zombies.remove(self)
+            self.kill()
 
 class Fireball(pygame.sprite.Sprite): # Projectiles
     def __init__(self, x, y, target_rect):
@@ -462,6 +487,7 @@ pygame.init()
 ## --- DISPLAY SURFACE --- ##
 window = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
 pygame.display.set_caption("Untitled Game")
+background_image = pygame.image.load(IMAGES_DIR / "background.png").convert_alpha()
 
 ## --- FONT -- ##
 font = pygame.font.SysFont("arial", 20)
@@ -484,9 +510,9 @@ Running = True
 ## --- ZOMBIES --- ##
 def spawn_zombie():
     position = random.choice([
-        (random.randint(0, WINDOW_WIDTH), WINDOW_HEIGHT + 50), #bottom
-        (-50, random.randint(0, WINDOW_HEIGHT)), #left
-        (WINDOW_WIDTH + 50, random.randint(0, WINDOW_HEIGHT)) #right
+        (random.randint(GAME_AREA_LEFT, GAME_AREA_RIGHT), GAME_AREA_BOTTOM + 50), #bottom, random x
+        (GAME_AREA_LEFT -50, random.randint(GAME_AREA_TOP, GAME_AREA_BOTTOM)), #left, random y
+        (GAME_AREA_RIGHT + 50, random.randint(GAME_AREA_TOP, GAME_AREA_TOP)) #right, random y
     ]) #start from the edge and randomly appears
 
     #Punchy is most common (60%), Longy (25%), Dashy least common (15%)
@@ -525,24 +551,37 @@ while Running:
 
         # Dash
         if B_DASH.is_toggled():
-            if not Player.is_dashing and not Player.is_melee_attacking and not Player.is_blocking:
-                Player.start_dash()
+            if not Player.is_dashing:
+                Player.start_dash() # attempts to start dash
+
+        ## --- UPDATES --- ##
+        Player.update()
+        Zombies.update(Player.rect) # Zombies move
+        Projectiles.update()
 
         # Regular movement
         if not Player.is_dashing and not Player.is_blocking and not Player.is_melee_attacking:
             initial_direction = (Player.facing_x, Player.facing_y)
             # Face right/left (higher x_move = left)
             x_tilted = (x_move > LEFT_THRESHOLD or x_move < RIGHT_THRESHOLD)
-            if not x_tilted: Player.facing_x = 0
-            elif x_move > LEFT_THRESHOLD: Player.facing_x = LEFT
-            elif x_move < RIGHT_THRESHOLD: Player.facing_x = RIGHT
-            else: Player.facing_x = 0
+            if not x_tilted:
+                Player.facing_x = 0
+            elif x_move > LEFT_THRESHOLD:
+                Player.facing_x = LEFT
+            elif x_move < RIGHT_THRESHOLD:
+                Player.facing_x = RIGHT
+            else:
+                Player.facing_x = 0
             # Face up/down (higher y_move = up)
             y_tilted = (y_move < UP_THRESHOLD or y_move > DOWN_THRESHOLD)
-            if not y_tilted: Player.facing_y = 0
-            elif y_move < DOWN_THRESHOLD: Player.facing_y = DOWN
-            elif y_move > UP_THRESHOLD: Player.facing_y = UP
-            else: Player.facing_y = 0
+            if not y_tilted:
+                Player.facing_y = 0
+            elif y_move < DOWN_THRESHOLD:
+                Player.facing_y = DOWN
+            elif y_move > UP_THRESHOLD:
+                Player.facing_y = UP
+            else:
+                Player.facing_y = 0
             # Did direction change?
             x_direction_changed = Player.facing_x != initial_direction[0]
             y_direction_changed = Player.facing_y != initial_direction[1]
@@ -552,21 +591,14 @@ while Running:
                     Player.change_animation(Player.anim_run_right)
                 elif Player.facing_x == LEFT:
                     Player.change_animation(Player.anim_run_left)
-                else: # facing straight up or straight down
-                    if Player.facing_y == UP:
-                        Player.change_animation(Player.anim_run_right)
-                    else: # running down, or something has broken
-                        Player.change_animation(Player.anim_run_front)
-            # Set idle animation if not moving
-            if not x_tilted and not y_tilted and Player.facing_x == 0 and Player.facing_y == 0:
-                Player.change_animation(Player.anim_idle)
+                elif Player.facing_y == UP:  # facing straight up
+                    Player.change_animation(Player.anim_run_right)
+                elif Player.facing_y == DOWN:  # facing straight down
+                    Player.change_animation(Player.anim_run_front)
+                elif not x_tilted and not y_tilted:  # player straight up not moving at. all.
+                    Player.change_animation(Player.anim_idle)
             # Ensures player only moves regularly if not dashing or blocking
             Player.move()
-
-        ## --- UPDATES --- ##
-        Player.update()
-        Zombies.update(Player.rect) # Zombies move
-        Projectiles.update()
 
         # Spawn New Zombies
         spawn_timer += dt
@@ -579,8 +611,7 @@ while Running:
             if projectile.projectile_type == "Fireball":
                 if Player.rect.colliderect(projectile.rect):
                     if invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
-                        Player.hp -= 0.5
-                        invulnerable_timer = INVULNERABILITY_DURATION
+                        Player.hit()
                     projectile.die()
 
         # Zombies Attack
@@ -609,12 +640,10 @@ while Running:
             game_state = "WIN"
 
     ## --- DRAWING --- ##
-    window.fill((255, 255, 255))
+    window.blit(background_image, (0, 0))
 
     # Draw Game
     if game_state == "PLAYING":
-        # pygame.draw.rect(window, "Red", Player.melee_range_box)
-
         window.blit(Player.image, Player.rect)
         Zombies.draw(window)
         Projectiles.draw(window)
