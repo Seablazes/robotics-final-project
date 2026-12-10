@@ -528,9 +528,9 @@ def spawn_zombie():
 
 ## --- HEARTS ---- ##
 heart_scale = 0.4
-heart_full = pygame.image.load(IMAGES_DIR / "heart_full.png").convert_alpha()
-heart_half = pygame.image.load(IMAGES_DIR / "heart_half.png").convert_alpha()
-heart_empty = pygame.image.load(IMAGES_DIR / "heart_empty.png").convert_alpha()
+heart_full = pygame.image.load(IMAGES_DIR / "heart" / "full_heart.png").convert_alpha()
+heart_half = pygame.image.load(IMAGES_DIR / "heart" / "half_heart.png").convert_alpha()
+heart_empty = pygame.image.load(IMAGES_DIR / "heart" / "empty_heart.png").convert_alpha()
 
 #Heart Size/Scale
 heart_size = (int(heart_full.get_width() * heart_scale), int(heart_full.get_height() * heart_scale))
@@ -674,11 +674,27 @@ while Running:
         Zombies.draw(window)
         Projectiles.draw(window)
 
-        # Draw Rune Timer (Top Center)
+        # Draw Rune Timer (Top Left)
         minutes = int(game_timer // 60)
         seconds = int(game_timer % 60)
-        timer_surface = font.render("Charm School - Time Left: " + str(minutes) + ":" + str(seconds) + " | Hearts: " + str(Player.hp), True,(10,52,99),(255,255,255))
+        timer_surface = font.render("Time Left: " + str(minutes) + ":" + str(seconds), True,(25,9,46),(174,163,223,128))
         window.blit(timer_surface, (20, 20))
+
+        # Draw 5 Hearts
+        x = 20
+        y = 55
+        heart_count = 1
+
+        while heart_count <= Player.max_hp:
+            if Player.hp >= heart_count:
+                window.blit(heart_full, (x, y))
+            elif Player.hp >= heart_count - 0.5:
+                window.blit(heart_half, (x, y))
+            else:
+                window.blit(heart_empty, (x, y))
+
+            x += heart_full.get_width() + 5  # Move right for the next heart
+            heart_count += 1
 
     # Draw Win Message
     elif game_state == "WIN":
