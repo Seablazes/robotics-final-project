@@ -479,6 +479,35 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         Projectiles.remove(self)
         self.kill()
 
+class PowerUp(pygame.sprite.Sprite):
+    def __init__(self, powerup_type, pos):
+        super().__init__()
+        self.type = powerup_type
+
+        # Load the image matching this power-up's type
+        self.image = pygame.image.load(IMAGES_DIR / "powerups" / f"{powerup_type}.png").convert_alpha()
+        self.image = pygame.transform.scale(self.image, (50, 50))
+        self.rect = self.image.get_rect(center=pos)
+
+        # Power-ups disappear if not collected within 4 seconds
+        self.lifetime = POWERUP_DISAPPEAR_TIME
+
+    def update(self):
+        self.lifetime -= dt
+        if self.lifetime <= 0:
+            self.kill()
+
+## --- OBSTACLES --- ##
+class Obstacle(pygame.sprite.Sprite):
+    def __init__(self, image_name, pos, scale=0.1):
+        super().__init__()
+        image_path = IMAGES_DIR / "obstacles" / image_name
+        self.image = pygame.image.load(image_path).convert_alpha()
+        #scale image
+        self.image = pygame.transform.scale(
+            self.image, (self.image.width * scale, self.image.height * scale)
+        )
+        self.rect = self.image.get_rect(topleft=pos)
 # =========================================================================
 # INITIALIZATION
 # =========================================================================
