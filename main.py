@@ -867,7 +867,7 @@ while Running:
         if B_DASH.is_toggled():
             game_state = "OP5"
     elif game_state == "OP5":
-        window.blit(op_4, (0, 0))
+        window.blit(op_5, (0, 0))
         if B_DASH.is_toggled():
             game_state = "PLAYING"
     pygame.display.update()
