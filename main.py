@@ -83,10 +83,15 @@ class Animation(object):
             self.frames.append(img)
         # <Animation>.rate is used for animation timing
         self.rate = rate
-    def flip_frames(self):
+    def flip_horizontal(self):
         flipped = []
         for frame in self.frames:
             flipped.append(pygame.transform.flip(frame, True, False))
+        self.frames = flipped
+    def flip_vertical(self):
+        flipped = []
+        for frame in self.frames:
+            flipped.append(pygame.transform.flip(frame, False, True))
         self.frames = flipped
 
 ## --- PLAYER --- ##
@@ -102,12 +107,12 @@ class Player(pygame.sprite.Sprite):
         # Load base animations
         self.anim_run_right = Animation(PLAYER_SPRITES / "move", "side", 3, 0.3)
         self.anim_run_left = Animation(PLAYER_SPRITES / "move", "side", 3, 0.3)
-        self.anim_run_left.flip_frames()
+        self.anim_run_left.flip_horizontal()
         self.anim_run_front = Animation(PLAYER_SPRITES / "move", "front", 3, 0.3)
         self.anim_idle = Animation(PLAYER_SPRITES / "idle", "idle", 2, 0.15)
         self.anim_shield = Animation(PLAYER_SPRITES / "shield", "shield", 3, 0.3)
         self.anim_melee = Animation(PLAYER_SPRITES / "melee", "melee", 5, 0.5)
-        self.anim_hurt = Animation(PLAYER_SPRITES / "shield", "shield", 3, 0.3) # placeholder
+        self.anim_hurt = Animation(PLAYER_SPRITES / "hurt", "hurt", 3, 0.3) # placeholder
 
         # Initial animation
         self.anim_current = self.anim_idle.frames
@@ -269,10 +274,15 @@ class Zombie(pygame.sprite.Sprite):
             self.speed = 260  # Fast
             self.animation_rate = 0.5
 
-        # Load animations
-        self.anim_move_left = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
-        self.anim_move_right = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
-        self.anim_move_right.flip_frames()
+        # Load animations. For some reason I drew longy wrong
+        if self.type != "longy":
+            self.anim_move_left = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
+            self.anim_move_right = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
+            self.anim_move_right.flip_horizontal()
+        else:
+            self.anim_move_right = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
+            self.anim_move_left = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
+            self.anim_move_left.flip_horizontal()
         self.anim_attack = Animation(IMAGES_DIR / self.type, f"{self.type}_attack", 3, 0.3)
 
         # Initial animation
@@ -282,9 +292,11 @@ class Zombie(pygame.sprite.Sprite):
         self.image = self.anim_current[self.anim_index]  # set initial image
         self.rect = self.image.get_frect(center=pos)
         self.animation_cycle_done = False
+
         # Used for positioning
         self.facing_x = 0
         self.facing_y = 0
+
         # Used for attacking
         self.is_attacking = False
         self.current_attack_duration = 0
@@ -370,7 +382,7 @@ class Zombie(pygame.sprite.Sprite):
                     Player.hit()
             elif self.type == "longy":
                 # Summon fireball, with slight offset so it generates at his mouth lol
-                Projectiles.add(Fireball((self.rect.centerx, self.rect.centery - 5), Player.rect))
+                Projectiles.add(Fireball(self.rect.centerx, self.rect.centery - 5, Player.rect))
             # Prepare to run away if dashy
             if self.type == "dashy":
                 self.facing_x = random.choice([LEFT, 0, RIGHT])
@@ -397,28 +409,39 @@ class Zombie(pygame.sprite.Sprite):
                 self.change_animation(self.anim_move_left)
 
 class Fireball(pygame.sprite.Sprite): # Projectiles
-    def __init__(self, pos : tuple, target_rect):
+    def __init__(self, x, y, target_rect):
         super().__init__()
         self.projectile_type = "Fireball"
-        self.image = pygame.image.load(IMAGES_DIR / 'cass.png').convert_alpha()
-        self.image = pygame.transform.scale(self.image, (80, 80))
-        self.rect = self.image.get_frect(center=pos)
         # Position fireball left/right
-        if target_rect.top - 20 <= self.rect.centerx <= target_rect.bottom + 20:
-            self.direction = [0]
-        elif self.rect.centerx < target_rect.centerx:
-            self.direction = [RIGHT]
-        elif self.rect.centerx > target_rect.centerx:
-            self.direction = [LEFT]
+        if target_rect.top - 20 <= x <= target_rect.bottom + 20: self.direction = [0]
+        elif x < target_rect.centerx: self.direction = [RIGHT]
+        elif x > target_rect.centerx: self.direction = [LEFT]
         # Position fireball top/bottom
-        if target_rect.right - 20 <= self.rect.centery <= target_rect.left + 20:
-            self.direction.append(0)
-        elif self.rect.centery < target_rect.centery:
-            self.direction.append(DOWN)
-        elif self.rect.centery > target_rect.centery:
-            self.direction.append(UP)
+        if target_rect.right - 20 <= y <= target_rect.left + 20:
+            if self.direction[0] != 0: self.direction.append(0) # horizontal
+            else: self.direction.append(random.choice([UP, DOWN]))
+        elif y < target_rect.centery: self.direction.append(DOWN)
+        elif y > target_rect.centery: self.direction.append(UP)
+        # Get correct sprites
+        if self.direction[1] == 0: # left, right
+            self.anim_fireball = Animation(IMAGES_DIR / 'fireball', 'horizontal', 2, 0.3, 1.0)
+        elif self.direction[0] == 0:
+            self.anim_fireball = Animation(IMAGES_DIR / 'fireball', 'vertical', 2, 0.3, 1.0)
+        else:
+            self.anim_fireball = Animation(IMAGES_DIR / 'fireball', 'diagonal', 2, 0.3, 1.0)
+        if self.direction[0] == LEFT: self.anim_fireball.flip_horizontal()
+        if self.direction[1] == DOWN: self.anim_fireball.flip_vertical()
+        # Animate
+        self.anim_index = 0
+        self.image = self.anim_fireball.frames[0]
+        self.rect = self.image.get_frect(center=(x, y))
 
     def update(self):
+        # Animate
+        self.anim_index += self.anim_fireball.rate
+        if self.anim_index >= len(self.anim_fireball.frames):
+            self.anim_index = 0
+        self.image = self.anim_fireball.frames[int(self.anim_index)]
         # Move in direction
         self.rect.centerx += FIREBALL_SPEED * self.direction[0] * dt
         self.rect.centery += FIREBALL_SPEED * self.direction[1] * dt
@@ -550,7 +573,7 @@ while Running:
 
         ## --- UPDATES --- ##
         Player.update()
-        Zombies.update(Player.rect)
+        Zombies.update(Player.rect) # Zombies move
         Projectiles.update()
 
         # Spawn New Zombies
