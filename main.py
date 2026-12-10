@@ -150,6 +150,12 @@ class Player(pygame.sprite.Sprite):
         self.dash_frame_counter = 0
         self.dash_cd_frame_count = 0
 
+        #Power-ups
+        self.active_powerup = None
+        self.powerup_timer = 0.0
+        self.phasing = False
+        self.dash_hit_zombies = set()
+
         # Block
         self.block_ready = True
         self.is_blocking = False
