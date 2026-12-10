@@ -515,7 +515,7 @@ pygame.init()
 
 ## --- DISPLAY SURFACE --- ##
 window = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
-pygame.display.set_caption("Untitled Game")
+pygame.display.set_caption("Charm School Apocalypse")
 background_image = pygame.image.load(IMAGES_DIR / "background.png").convert_alpha()
 
 ## --- FONT -- ##
