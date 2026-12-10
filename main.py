@@ -245,6 +245,7 @@ class Player(pygame.sprite.Sprite):
             if self.dash_frame_counter >= PLAYER_MAX_DASHING_FRAMES:
                 self.is_dashing = False
                 self.dash_frame_counter = 0
+                self.facing_x, self.facing_y = 0, 0
         # Cooldown once dash has ended
         if not self.dash_ready and not self.is_dashing:
             self.dash_cd_frame_count += 1
@@ -274,16 +275,13 @@ class Zombie(pygame.sprite.Sprite):
             self.speed = 260  # Fast
             self.animation_rate = 0.5
 
-        # Load animations. For some reason I drew longy wrong
-        if self.type != "longy":
-            self.anim_move_left = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
-            self.anim_move_right = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
-            self.anim_move_right.flip_horizontal()
-        else:
-            self.anim_move_right = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
-            self.anim_move_left = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
-            self.anim_move_left.flip_horizontal()
+        # Load animations. All zombies are drawn facing left by default
+        self.anim_move_left = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
+        self.anim_move_right = Animation(IMAGES_DIR / self.type, f"{self.type}_move", 3, self.animation_rate)
+        self.anim_move_right.flip_horizontal()
         self.anim_attack = Animation(IMAGES_DIR / self.type, f"{self.type}_attack", 3, 0.3)
+        self.anim_attack_flipped = Animation(IMAGES_DIR / self.type, f"{self.type}_attack", 3, 0.3)
+        self.anim_attack_flipped.flip_horizontal()
 
         # Initial animation
         self.anim_current = self.anim_move_right.frames
@@ -336,7 +334,8 @@ class Zombie(pygame.sprite.Sprite):
     def ready_attack(self):
         if not self.on_cooldown and not self.is_attacking:
             self.is_attacking = True
-            self.change_animation(self.anim_attack)
+            if self.facing_x == RIGHT: self.change_animation(self.anim_attack_flipped)
+            else: self.change_animation(self.anim_attack)
 
     def update(self, player_rect):
         initial_facing_x = self.facing_x
@@ -545,28 +544,22 @@ while Running:
             elif y_move < DOWN_THRESHOLD: Player.facing_y = DOWN
             elif y_move > UP_THRESHOLD: Player.facing_y = UP
             else: Player.facing_y = 0
-
             # Did direction change?
             x_direction_changed = Player.facing_x != initial_direction[0]
             y_direction_changed = Player.facing_y != initial_direction[1]
-            direction_changed = x_direction_changed or y_direction_changed
-
-            # If x-direction changed, change animation
-            if x_tilted and x_direction_changed:
+            # If direction changed, change animation
+            if x_direction_changed or y_direction_changed:
                 if Player.facing_x == RIGHT:
                     Player.change_animation(Player.anim_run_right)
                 elif Player.facing_x == LEFT:
                     Player.change_animation(Player.anim_run_left)
-            # If y-direction changed, change animation
-            elif not x_tilted and y_tilted and y_direction_changed:
-                if Player.facing_y == DOWN:
-                    Player.change_animation(Player.anim_run_front)
-                elif Player.facing_y == UP:
-                    Player.change_animation(Player.anim_run_right)
-                else:
-                    Player.change_animation(Player.anim_idle)
+                else: # facing straight up or straight down
+                    if Player.facing_y == UP:
+                        Player.change_animation(Player.anim_run_right)
+                    else: # running down, or something has broken
+                        Player.change_animation(Player.anim_run_front)
             # Set idle animation if not moving
-            if direction_changed and Player.facing_x == 0 and Player.facing_y == 0:
+            if not x_tilted and not y_tilted and Player.facing_x == 0 and Player.facing_y == 0:
                 Player.change_animation(Player.anim_idle)
             # Ensures player only moves regularly if not dashing or blocking
             Player.move()
