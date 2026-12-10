@@ -750,6 +750,15 @@ while Running:
         timer_surface = font.render("Time Left: " + str(minutes) + ":" + str(seconds), True,(25,9,46),(174,163,223))
         window.blit(timer_surface, (20, 20))
 
+        # Draw current power-up
+        if Player.active_powerup is not None:
+            powerup_text = font.render(
+                "Power-up: " + Player.active_powerup +
+                " (" + str(round(Player.powerup_timer, 1)) + "s)",
+                True, (10, 52, 99)
+            )
+            window.blit(powerup_text, (20, 50))
+
         # Draw 5 Hearts
         x = 20
         y = 55
