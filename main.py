@@ -502,8 +502,8 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         if target_rect.right - 20 <= y <= target_rect.left + 20:
             if self.direction[0] != 0: self.direction.append(0) # horizontal
             else: self.direction.append(random.choice([UP, DOWN]))
-        elif y < target_rect.centery: self.direction.append(DOWN)
-        elif y > target_rect.centery: self.direction.append(UP)
+        elif fireball_y < target_rect.centery: self.direction.append(DOWN)
+        elif fireball_y > target_rect.centery: self.direction.append(UP)
         # Get correct sprites
         if self.direction[1] == 0: # left, right
             self.anim_fireball = Animation(IMAGES_DIR / 'fireball', 'horizontal', 2, 0.3, 1.0)
