@@ -484,7 +484,6 @@ Running = True
 ## --- ZOMBIES --- ##
 def spawn_zombie():
     position = random.choice([
-        (random.randint(0, WINDOW_WIDTH), -50), # top
         (random.randint(0, WINDOW_WIDTH), WINDOW_HEIGHT + 50), #bottom
         (-50, random.randint(0, WINDOW_HEIGHT)), #left
         (WINDOW_WIDTH + 50, random.randint(0, WINDOW_HEIGHT)) #right
