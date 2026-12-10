@@ -742,6 +742,7 @@ while Running:
         window.blit(Player.image, Player.rect)
         Zombies.draw(window)
         Projectiles.draw(window)
+        Powerups.draw(window)
 
         # Draw Rune Timer (Top Left)
         minutes = int(game_timer // 60)
