@@ -526,6 +526,18 @@ def spawn_zombie():
 
     Zombies.add(Zombie(z_type, position))
 
+## --- HEARTS ---- ##
+heart_scale = 0.4
+heart_full = pygame.image.load(IMAGES_DIR / "heart_full.png").convert_alpha()
+heart_half = pygame.image.load(IMAGES_DIR / "heart_half.png").convert_alpha()
+heart_empty = pygame.image.load(IMAGES_DIR / "heart_empty.png").convert_alpha()
+
+#Heart Size/Scale
+heart_size = (int(heart_full.get_width() * heart_scale), int(heart_full.get_height() * heart_scale))
+heart_full = pygame.transform.scale(heart_full, heart_size)
+heart_half = pygame.transform.scale(heart_half, heart_size)
+heart_empty = pygame.transform.scale(heart_empty, heart_size)
+
 # =========================================================================
 # GAME LOOP
 # =========================================================================
@@ -653,6 +665,7 @@ while Running:
         seconds = int(game_timer % 60)
         timer_surface = font.render("Charm School - Time Left: " + str(minutes) + ":" + str(seconds) + " | Hearts: " + str(Player.hp), True,(10,52,99),(255,255,255))
         window.blit(timer_surface, (20, 20))
+
     # Draw Win Message
     elif game_state == "WIN":
         win_surface = font.render("YOU WIN! RUNE UNLOCKED!", True, (34, 139, 34))
@@ -664,6 +677,23 @@ while Running:
         lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
         window.blit(lose_surface, lose_rect)
     pygame.display.update()
+
+    #Draw 5 Hearst
+
+    x = 20
+    y = 55
+    heart_count = 1
+
+    while heart_count <= Player.max_hp:
+        if Player.hp >= heart_count:
+            window.blit(heart_full, (x, y))
+        elif Player.hp >= heart_count - 0.5:
+            window.blit(heart_half, (x, y))
+        else:
+            window.blit(heart_empty, (x, y))
+
+        x += heart_full.get_width() + 5                #Move right for the next heart
+        heart_count += 1
 
 # =========================================================================
 # CLEANUP
