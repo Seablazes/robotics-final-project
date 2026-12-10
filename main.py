@@ -404,7 +404,7 @@ class Zombie(pygame.sprite.Sprite):
         if self.facing_x != initial_facing_x:
             if self.facing_x == RIGHT:
                 self.change_animation(self.anim_move_right)
-            elif self.facing_x == LEFT:
+            else:
                 self.change_animation(self.anim_move_left)
 
 class Fireball(pygame.sprite.Sprite): # Projectiles
