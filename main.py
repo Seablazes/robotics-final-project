@@ -77,6 +77,8 @@ PLAYER_MELEE_DURATION = 10
 ZOMBIE_MAX_CD_FRAMES = 120
 INVULNERABILITY_DURATION = 1.0 # invulnerability after being attacked
 FIREBALL_SPEED = 100 # movement speed of Longy's projectiles
+POWERUP_DURATION = 5.0
+POWERUP_DISAPPEAR_TIME = 4.0
 
 # =========================================================================
 # CLASSES
@@ -225,16 +227,14 @@ class Player(pygame.sprite.Sprite):
         # Only one temporary power-up can be active at a time
         if self.active_powerup is not None:
             return
-
         self.active_powerup = powerup_type
         self.powerup_timer = POWERUP_DURATION
-
         if powerup_type == "strength":
             self.atk = 2
         elif powerup_type == "phasing":
             self.phasing = True
 
-    # Update and expire temporary power-ups
+    # Update and expire temporary powerups
     def update_powerup(self):
         if self.active_powerup is not None:
             self.powerup_timer -= dt
@@ -243,7 +243,6 @@ class Player(pygame.sprite.Sprite):
                     self.atk = 1
                 elif self.active_powerup == "phasing":
                     self.phasing = False
-
                 self.active_powerup = None
                 self.powerup_timer = 0.0
 
@@ -305,18 +304,17 @@ class Player(pygame.sprite.Sprite):
 
             # Update dash
             if self.is_dashing:
-                # Move in the correct direction
-                dx = self.dash_speed * self.dash_direction[0] * dt
-                dy = self.dash_speed * self.dash_direction[1] * dt
-                self.move_with_obstacles(dx,dy)
-
+                # Move in the correct direction, totally disregarding obstacles
+                if self.dash_direction[0] != 0:  # move left/right
+                    self.rect.x += self.dash_speed * self.dash_direction[0] * dt
+                if self.dash_direction[1] != 0:  # move up/down
+                    self.rect.y += self.dash_speed * self.dash_direction[1] * dt
                 # Dash damage: each zombie can only be hit once per dash
                 if self.active_powerup == "dash_damage":
                     for enemy in list(Zombies):
                         if enemy.rect.colliderect(self.rect) and enemy not in self.dash_hit_zombies:
                             self.dash_hit_zombies.add(enemy)
                             enemy.hit(self.rect, 1)
-
             # Update frame count
             self.dash_frame_counter += 1
             # If dashing for a whole lotta frames, stop
@@ -523,7 +521,6 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         self.anim_index = 0
         self.image = self.anim_fireball.frames[0]
         self.rect = self.image.get_frect(center=(x, y))
-
     def update(self):
         # Animate
         self.anim_index += self.anim_fireball.rate
@@ -538,7 +535,6 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
             self.die()
         if self.rect.centery >= WINDOW_HEIGHT or self.rect.centery <= 0:
             self.die()
-
     def die(self):
         Projectiles.remove(self)
         self.kill()
@@ -559,6 +555,7 @@ class PowerUp(pygame.sprite.Sprite):
     def update(self):
         self.lifetime -= dt
         if self.lifetime <= 0:
+            Powerups.remove(self)
             self.kill()
 
 ## --- OBSTACLES --- ##
@@ -572,6 +569,7 @@ class Obstacle(pygame.sprite.Sprite):
             self.image, (self.image.width * scale, self.image.height * scale)
         )
         self.rect = self.image.get_rect(topleft=pos)
+
 # =========================================================================
 # INITIALIZATION
 # =========================================================================
@@ -606,7 +604,6 @@ invulnerable_timer = 0.0  # Not instant death when touch zombie
 spawn_timer = 0.0
 spawn_interval = 2.0      # Spawns a zombie every 2 seconds
 game_timer = 30.0         # 5 minutes = 300 seconds (change to 15.0 for quick testing)
-game_state = "OP_1"    # "PLAYING", "WIN", or "LOSE"
 
 Running = True
 
@@ -670,6 +667,7 @@ op_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "
 win_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "win.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 lose_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "lose.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 
+game_state = "OP1"    # OP1 -> OP2 -> OP3 -> OP4 -> OP5 -> PLAYING -> WIN/LOSE
 #cutscene_timer = 3.0 # seconds per slide pls change it na lang
 
 # =========================================================================
@@ -715,7 +713,6 @@ while Running:
                     Powerups.remove(powerup)
                     powerup.kill()
                     break
-        Player.update_powerup()
 
         # Regular movement
         if not Player.is_dashing and not Player.is_blocking and not Player.is_melee_attacking:
@@ -757,6 +754,9 @@ while Running:
                     Player.change_animation(Player.anim_idle)
             # Ensures player only moves regularly if not dashing or blocking
             Player.move()
+
+        # I don't know why I moved this here let me be
+        Player.update_powerup()
 
         # Spawn New Zombies
         spawn_timer += dt
