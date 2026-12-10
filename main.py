@@ -39,10 +39,10 @@ JOYSTICK_Y = AnalogInput(A5)
 
 B_SHIELD = Button(2) # upper left
 LED_SHIELD = DigitalOutput(3)
-B_MELEE = Button(4) # upper right
-LED_MELEE = DigitalOutput(5)
-B_RANGE = Button(7) # lower left
-LED_RANGE = DigitalOutput(6)
+B_RANGE = Button(4) # upper right
+LED_RANGE = DigitalOutput(5)
+B_MELEE = Button(7) # lower left
+LED_MELEE = DigitalOutput(6)
 B_DASH = Button(8) # lower right
 LED_DASH = DigitalOutput(9)
 
@@ -503,7 +503,6 @@ invulnerable_timer = 0.0  # Not instant death when touch zombie
 spawn_timer = 0.0
 spawn_interval = 2.0      # Spawns a zombie every 2 seconds
 game_timer = 30.0         # 5 minutes = 300 seconds (change to 15.0 for quick testing)
-game_state = "PLAYING"    # "PLAYING", "WIN", or "LOSE"
 
 Running = True
 
@@ -545,12 +544,11 @@ op_3 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "
 op_4 = pygame.transform.scale(pygame.image.load(IMAGES_DIR /  "opening scene" / "op_4.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 op_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "op_5.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 
-
 win_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "win.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 lose_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "lose.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 
 game_state = "OP1"
-cutscene_timer = 3.0 # seconds per slide pls change it na lang
+#cutscene_timer = 3.0 # seconds per slide pls change it na lang
 
 # =========================================================================
 # GAME LOOP
@@ -709,91 +707,25 @@ while Running:
     # Draw Cutscenes
     if game_state == "OP1":
         window.blit(op_1, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
+        if B_DASH.is_toggled():
             game_state = "OP2"
-            cutscene_timer = 3.0
-
     elif game_state == "OP2":
         window.blit(op_2, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
+        if B_DASH.is_toggled():
             game_state = "OP3"
-            cutscene_timer = 3.0
-
     elif game_state == "OP3":
         window.blit(op_3, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
+        if B_DASH.is_toggled():
             game_state = "OP4"
-            cutscene_timer = 3.0
-
     elif game_state == "OP4":
         window.blit(op_4, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
+        if B_DASH.is_toggled():
             game_state = "OP5"
-            cutscene_timer = 3.0
-
     elif game_state == "OP5":
         window.blit(op_4, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
+        if B_DASH.is_toggled():
             game_state = "PLAYING"
     pygame.display.update()
-
-    #Draw 5 Hearst
-
-    x = 20
-    y = 55
-    heart_count = 1
-
-    while heart_count <= Player.max_hp:
-        if Player.hp >= heart_count:
-            window.blit(heart_full, (x, y))
-        elif Player.hp >= heart_count - 0.5:
-            window.blit(heart_half, (x, y))
-        else:
-            window.blit(heart_empty, (x, y))
-
-        x += heart_full.get_width() + 5                #Move right for the next heart
-        heart_count += 1
-
-    #Draw Cutscenes
-    if game_state == "OP1":
-        window.blit(op_1, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
-            game_state = "OP2"
-            cutscene_timer = 3.0
-
-    elif game_state == "OP2":
-        window.blit(op_2, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
-            game_state = "OP3"
-            cutscene_timer = 3.0
-
-    elif game_state == "OP3":
-        window.blit(op_3, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
-            game_state = "OP4"
-            cutscene_timer = 3.0
-
-    elif game_state == "OP4":
-        window.blit(op_4, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
-            game_state = "OP5"
-            cutscene_timer = 3.0
-
-    elif game_state == "OP5":
-        window.blit(op_4, (0, 0))
-        cutscene_timer -= dt
-        if cutscene_timer <= 0:
-            game_state = "PLAYING"
-
 
 # =========================================================================
 # CLEANUP
