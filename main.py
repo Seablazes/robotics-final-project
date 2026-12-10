@@ -706,6 +706,40 @@ while Running:
         lose_surface = font.render("YOU LOSE! GAME OVER", True, (180, 30, 30))
         lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
         window.blit(lose_surface, lose_rect)
+    # Draw Cutscenes
+    if game_state == "OP1":
+        window.blit(op_1, (0, 0))
+        cutscene_timer -= dt
+        if cutscene_timer <= 0:
+            game_state = "OP2"
+            cutscene_timer = 3.0
+
+    elif game_state == "OP2":
+        window.blit(op_2, (0, 0))
+        cutscene_timer -= dt
+        if cutscene_timer <= 0:
+            game_state = "OP3"
+            cutscene_timer = 3.0
+
+    elif game_state == "OP3":
+        window.blit(op_3, (0, 0))
+        cutscene_timer -= dt
+        if cutscene_timer <= 0:
+            game_state = "OP4"
+            cutscene_timer = 3.0
+
+    elif game_state == "OP4":
+        window.blit(op_4, (0, 0))
+        cutscene_timer -= dt
+        if cutscene_timer <= 0:
+            game_state = "OP5"
+            cutscene_timer = 3.0
+
+    elif game_state == "OP5":
+        window.blit(op_4, (0, 0))
+        cutscene_timer -= dt
+        if cutscene_timer <= 0:
+            game_state = "PLAYING"
     pygame.display.update()
 
     #Draw 5 Hearst
