@@ -738,6 +738,7 @@ while Running:
 
     # Draw Game
     if game_state == "PLAYING":
+        Obstacles.draw(window)
         window.blit(Player.image, Player.rect)
         Zombies.draw(window)
         Projectiles.draw(window)
