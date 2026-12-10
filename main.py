@@ -525,6 +525,16 @@ font = pygame.font.SysFont("arial", 20)
 Player = Player((640, 360))
 Zombies = pygame.sprite.Group()
 Projectiles = pygame.sprite.Group()
+Powerups = pygame.sprite.Group()
+Obstacles = pygame.sprite.Group()
+
+## --- CREATE OBSTACLES --- ##
+Obstacles.add(Obstacle("backpack.png", (412,200)))
+#Obstacles.add(Obstacle("school_bag.png", (),()))
+#Obstacles.add(Obstacle("book_stack1", (),()))
+#Obstacles.add(Obstacle("book_stack2", (),()))
+#Obstacles.add(Obstacle("crack_right", (),()))
+#Obstacles.add(Obstacle("crack_left", (),()))
 
 ## --- GAME TIMERS --- ##
 clock = pygame.Clock()
