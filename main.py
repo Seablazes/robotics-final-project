@@ -600,6 +600,7 @@ invulnerable_timer = 0.0  # Not instant death when touch zombie
 spawn_timer = 0.0
 spawn_interval = 2.0      # Spawns a zombie every 2 seconds
 game_timer = 30.0         # 5 minutes = 300 seconds (change to 15.0 for quick testing)
+game_state = "OP_1"    # "PLAYING", "WIN", or "LOSE"
 
 Running = True
 
