@@ -277,7 +277,7 @@ class Player(pygame.sprite.Sprite):
             if self.melee_frame_counter >= PLAYER_MELEE_DURATION:
                 # End melee attack
                 for enemy in Zombies: # should only hit nearby zombies
-                    enemy.hit(self.melee_range_box)
+                    enemy.hit(self.melee_range_box, self.atk)
                 self.melee_ready = True
                 self.is_melee_attacking = False
                 self.melee_frame_counter = 0
