@@ -194,6 +194,7 @@ class Player(pygame.sprite.Sprite):
             Player.is_melee_attacking = False
             Player.melee_frame_counter = 0
             self.dash_ready = False # Start dash cooldown
+            self.dash_hit_zombies.clear()
             self.is_dashing = True  # For update function
 
     # Cass has been hit!
