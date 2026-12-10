@@ -297,13 +297,20 @@ class Player(pygame.sprite.Sprite):
                 self.block_cd_max_frames = 0
                 self.block_ready = True
 
-        # Update dash
-        if self.is_dashing:
-            # Move in the correct direction
-            if self.dash_direction[0] != 0: # move left/right
-                self.rect.x += self.dash_speed * self.dash_direction[0] * dt
-            if self.dash_direction[1] != 0: # move up/down
-                self.rect.y += self.dash_speed * self.dash_direction[1] * dt
+            # Update dash
+            if self.is_dashing:
+                # Move in the correct direction
+                dx = self.dash_speed * self.dash_direction[0] * dt
+                dy = self.dash_speed * self.dash_direction[1] * dt
+                self.move_with_obstacles(dx,dy)
+
+                # Dash damage: each zombie can only be hit once per dash
+                if self.active_powerup == "dash_damage":
+                    for enemy in list(Zombies):
+                        if enemy.rect.colliderect(self.rect) and enemy not in self.dash_hit_zombies:
+                            self.dash_hit_zombies.add(enemy)
+                            enemy.hit(self.rect, 1)
+
             # Update frame count
             self.dash_frame_counter += 1
             # If dashing for a whole lotta frames, stop
