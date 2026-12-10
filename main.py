@@ -328,8 +328,8 @@ class Zombie(pygame.sprite.Sprite):
 
     def hit(self, hit_rect):
         if self.rect.colliderect(hit_rect):
-            self.hp -= 1
-            if self.hp <= 0:
+            self.hp -= damage
+            if self.hp <= 0 and self.anim_current != self.anim_die.frames:
                 self.change_animation(self.anim_die)
                 spawn_powerup(self.rect.center)
 
