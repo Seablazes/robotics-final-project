@@ -207,6 +207,40 @@ class Player(pygame.sprite.Sprite):
             self.hp -= 0.5
             invulnerable_timer = INVULNERABILITY_DURATION
 
+    # Activate a collected power-up
+    def activate_powerup(self, powerup_type):
+        # Health is permanent and does not occupy the temporary power-up slot
+        if powerup_type == "health":
+            health_increase = min(1, 5 - self.max_hp)
+            if health_increase > 0:
+                self.max_hp += health_increase
+                self.hp = min(self.hp + health_increase, self.max_hp)
+            return
+        # Only one temporary power-up can be active at a time
+        if self.active_powerup is not None:
+            return
+
+        self.active_powerup = powerup_type
+        self.powerup_timer = POWERUP_DURATION
+
+        if powerup_type == "strength":
+            self.atk = 2
+        elif powerup_type == "phasing":
+            self.phasing = True
+
+    # Update and expire temporary power-ups
+    def update_powerup(self):
+        if self.active_powerup is not None:
+            self.powerup_timer -= dt
+            if self.powerup_timer <= 0:
+                if self.active_powerup == "strength":
+                    self.atk = 1
+                elif self.active_powerup == "phasing":
+                    self.phasing = False
+
+                self.active_powerup = None
+                self.powerup_timer = 0.0
+
     # Regular movement functions
     def move(self):
         self.rect.x += self.speed * self.facing_x * dt
