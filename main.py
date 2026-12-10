@@ -640,6 +640,18 @@ while Running:
         Player.update()
         Zombies.update(Player.rect) # Zombies move
         Projectiles.update()
+        Powerups.update()
+
+        # Pick up a power-up only if no temporary power-up is active.
+        # Health is permanent and does not occupy the temporary slot.
+        if Player.active_powerup is None:
+            for powerup in list(Powerups):
+                if Player.rect.colliderect(powerup.rect):
+                    Player.activate_powerup(powerup.type)
+                    Powerups.remove(powerup)
+                    powerup.kill()
+                    break
+        Player.update_powerup()
 
         # Regular movement
         if not Player.is_dashing and not Player.is_blocking and not Player.is_melee_attacking:
