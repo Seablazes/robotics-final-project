@@ -8,6 +8,7 @@ Game where zombies have taken over your school and you have to fight them
 
 from sys import exit
 import pygame
+from pygame import mixer
 from pathlib import Path
 from pynnacle_nexus import *
 import random
@@ -656,6 +657,11 @@ class Obstacle(pygame.sprite.Sprite):
 # INITIALIZATION
 # =========================================================================
 pygame.init()
+pygame.mixer.init()
+
+mixer.music.load("fighreal.mp3")
+mixer.music.set_volume(0.7)
+mixer.music.play(-1)
 
 ## --- DISPLAY SURFACE --- ##
 window = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
