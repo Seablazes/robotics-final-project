@@ -867,8 +867,18 @@ while Running:
             spawn_zombie()
 
         # Projectiles Do Damage
-        for projectile in Projectiles:
-            if projectile.projectile_type == "Fireball":
+        for projectile in list(Projectiles):
+
+            # Cass's ranged attack damages zombies
+            if projectile.projectile_type == "cass":
+                for zombie in list(Zombies):
+                    if projectile.rect.colliderect(zombie.rect):
+                        zombie.hit(projectile.rect)
+                        projectile.die()
+                        break
+
+            # Longy's fireballs damage Cass
+            elif projectile.projectile_type == "Fireball":
                 if Player.rect.colliderect(projectile.rect):
                     if invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
                         Player.hit()
