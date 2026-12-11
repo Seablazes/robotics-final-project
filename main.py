@@ -28,11 +28,13 @@ GAME_AREA_RIGHT = 1280
 
 MAX_FPS = 60
 
+
 ## --- FILE DIRECTORIES --- ##
 BASE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = BASE_DIR / 'assets'
 IMAGES_DIR = BASE_DIR / 'assets' / 'images'
 PLAYER_SPRITES = IMAGES_DIR / "Cass"
+AUDIO_DIR = BASE_DIR / 'assets' / 'audio'
 
 ## --- PINNACLE NEXUS --- ##
 JOYSTICK_X = AnalogInput(A4)
@@ -83,7 +85,7 @@ POWERUP_DURATION = 5.0
 POWERUP_DISAPPEAR_TIME = 4.0
 RANGE_COOLDOWN_FRAMES = 30
 
-GAME_DURATION = 180.0 # in seconds
+GAME_DURATION = 30.0 # in seconds
 
 # =========================================================================
 # CLASSES
@@ -202,6 +204,7 @@ class Player(pygame.sprite.Sprite):
                 direction = (RIGHT, 0)
             else:
                 direction = (self.facing_x, self.facing_y)
+
             Projectiles.add(
                 CassProjectile(
                     self.rect.centerx,
@@ -684,7 +687,7 @@ class Obstacle(pygame.sprite.Sprite):
 pygame.init()
 pygame.mixer.init()
 
-mixer.music.load("fighreal.mp3")
+mixer.music.load(AUDIO_DIR / "music" / "fightreal.mp3")
 mixer.music.set_volume(0.7)
 mixer.music.play(-1)
 
@@ -713,6 +716,7 @@ Obstacles.add(Obstacle("backpack.png", (412,200)))
 
 ## --- GAME TIMERS --- ##
 clock = pygame.Clock()
+
 invulnerable_timer = 0.0 # not instant death when touch zombie
 spawn_timer = 0.0
 spawn_interval = 2.0     # every 2 seconds
