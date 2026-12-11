@@ -84,6 +84,8 @@ RANGE_COOLDOWN_FRAMES = 30
 
 GAME_DURATION = 30.0 # in seconds
 
+GAME_DURATION = 30.0
+
 # =========================================================================
 # CLASSES
 # =========================================================================
@@ -756,6 +758,7 @@ heart_half = pygame.transform.scale(heart_half, heart_size)
 heart_empty = pygame.transform.scale(heart_empty, heart_size)
 
 ## --- CUTSCENES --- ##
+op_0 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "op_1.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 op_1 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "op_1.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 op_2 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "op_2.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 op_3 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "op_3.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
@@ -765,9 +768,17 @@ op_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "
 win_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "win.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 lose_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "lose.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 
-game_state = "OP1"    # OP1 -> OP2 -> OP3 -> OP4 -> OP5 -> PLAYING -> WIN/LOSE
+game_state = "OP1"    # OP0 -> OP1 -> OP2 -> OP3 -> OP4 -> OP5 -> PLAYING -> WIN/LOSE
 #cutscene_timer = 3.0 # seconds per slide pls change it na lang
 
+## --- TUTORIAL --- ##
+tutor_1 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_1.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_2 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_2.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_3 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_3.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_4 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_4.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_5.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+
+game_state = "TUTORIAL1"
 # =========================================================================
 # GAME LOOP
 # =========================================================================
@@ -970,6 +981,10 @@ while Running:
             lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
             window.blit(lose_surface, lose_rect)
     # Draw Cutscenes
+    elif game_state == "OP0":
+        window.blit(op_1, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "OP1"
     elif game_state == "OP1":
         window.blit(op_1, (0, 0))
         if B_DASH.is_toggled():
@@ -998,7 +1013,25 @@ while Running:
                 pygame.display.update()
             game_state = "TUTORIAL1"
     elif game_state == "TUTORIAL1":
-        game_state = "PLAYING"
+        window.blit(tutor_1, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "TUTORIAL2"
+    elif game_state == "TUTORIAL2":
+        window.blit(tutor_2, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "TUTORIAL3"
+    elif game_state == "TUTORIAL3":
+        window.blit(tutor_3, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "TUTORIAL4"
+    elif game_state == "TUTORIAL4":
+        window.blit(tutor_4, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "TUTORIAL5"
+    elif game_state == "TUTORIAL5":
+        window.blit(tutor_5, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "PLAYING"
     pygame.display.update()
 
 # =========================================================================
