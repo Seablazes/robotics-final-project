@@ -892,7 +892,6 @@ while Running:
                         zombie.hit(projectile.rect)
                         projectile.die()
                         break
-
             # Longy's fireballs damage Cass
             elif projectile.projectile_type == "Fireball":
                 if Player.rect.colliderect(projectile.rect):
