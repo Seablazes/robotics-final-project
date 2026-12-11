@@ -80,6 +80,7 @@ INVULNERABILITY_DURATION = 1.0 # invulnerability after being attacked
 FIREBALL_SPEED = 100 # movement speed of Longy's projectiles
 POWERUP_DURATION = 5.0
 POWERUP_DISAPPEAR_TIME = 4.0
+RANGE_COOLDOWN_FRAMES = 30
 
 GAME_DURATION = 30.0
 
