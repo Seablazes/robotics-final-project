@@ -82,7 +82,7 @@ POWERUP_DURATION = 5.0
 POWERUP_DISAPPEAR_TIME = 4.0
 RANGE_COOLDOWN_FRAMES = 30
 
-GAME_DURATION = 30.0 # in seconds
+GAME_DURATION = 180.0 # in seconds
 
 # =========================================================================
 # CLASSES
@@ -127,7 +127,14 @@ class Player(pygame.sprite.Sprite):
         self.anim_idle = Animation(PLAYER_SPRITES / "idle", "idle", 2, 0.15)
         self.anim_shield = Animation(PLAYER_SPRITES / "shield", "shield", 3, 0.3)
         self.anim_melee = Animation(PLAYER_SPRITES / "melee", "melee", 5, 0.5)
-        self.anim_hurt = Animation(PLAYER_SPRITES / "hurt", "hurt", 3, 0.3) # placeholder
+        self.anim_hurt = Animation(PLAYER_SPRITES / "hurt", "hurt", 3, 0.3)
+        self.anim_dash = Animation(PLAYER_SPRITES / "dash", "dash", 2, 0.3)
+        self.anim_dash_flipped = Animation(PLAYER_SPRITES / "dash", "dash", 2, 0.3)
+        self.anim_dash_flipped.flip_horizontal()
+        self.anim_dash_boosted = Animation(PLAYER_SPRITES / "dash", "dash_boosted", 2, 0.3)
+        self.anim_dash_boosted_flipped = Animation(PLAYER_SPRITES / "dash", "dash_boosted", 2, 0.3)
+        self.anim_dash_boosted_flipped.flip_horizontal()
+        self.anim_range = Animation(PLAYER_SPRITES / "range", "range", 2, 0.5)
 
         # Initial animation
         self.anim_current = self.anim_idle.frames
@@ -147,6 +154,10 @@ class Player(pygame.sprite.Sprite):
         self.is_melee_attacking = False # used for melee
         # rectangle slightly larger than player for melee attack range
         self.melee_range_box = pygame.Rect(self.rect.centerx, self.rect.centery, 210, 210)
+
+        #range attack
+        self.range_ready = True
+        self.range_cd_frame_count = 0
 
         # Dash
         self.dash_ready = True
@@ -188,7 +199,6 @@ class Player(pygame.sprite.Sprite):
                 direction = (RIGHT, 0)
             else:
                 direction = (self.facing_x, self.facing_y)
-
             Projectiles.add(
                 CassProjectile(
                     self.rect.centerx,
@@ -196,7 +206,7 @@ class Player(pygame.sprite.Sprite):
                     direction
                 )
             )
-
+            self.change_animation(self.anim_range)
             self.range_ready = False
 
     # Starts and ends block
@@ -225,6 +235,16 @@ class Player(pygame.sprite.Sprite):
             self.dash_hit_zombies.clear()
             self.dash_ready = False # Start dash cooldown
             self.is_dashing = True  # For update function
+            if self.active_powerup == "dash_damage":
+                if self.dash_direction[0] == LEFT:
+                    self.change_animation(self.anim_dash_boosted_flipped)
+                else:
+                    self.change_animation(self.anim_dash_boosted)
+            else:
+                if self.dash_direction[0] == LEFT:
+                    self.change_animation(self.anim_dash_flipped)
+                else:
+                    self.change_animation(self.anim_dash)
 
     # Cass has been hit!
     def hit(self):
@@ -282,10 +302,13 @@ class Player(pygame.sprite.Sprite):
         self.rect.y += dy
         for obstacle in Obstacles:
             if self.rect.colliderect(obstacle.rect):
-                if dx > 0: self.rect.right = obstacle.rect.left
-                elif dx < 0: self.rect.left = obstacle.rect.right
-                if dy > 0:  self.rect.bottom = obstacle.rect.top
-                elif dy < 0: self.rect.top = obstacle.rect.bottom
+                if dx > 0: self.rect.right = obstacle.rect.left # moving right
+                elif dx < 0: self.rect.left = obstacle.rect.right # moving left
+                if dy > 0:  self.rect.bottom = obstacle.rect.top # moving down
+                elif dy < 0: self.rect.top = obstacle.rect.bottom # moving up
+        self.rect.clamp_ip(window.get_rect())  # Edge detection
+        # Don't leave the building just yet
+        if self.rect.centery <= GAME_AREA_TOP: self.rect.centery = GAME_AREA_TOP
 
     def update(self):
         # Animate current thing
@@ -317,6 +340,7 @@ class Player(pygame.sprite.Sprite):
             if self.range_cd_frame_count >= RANGE_COOLDOWN_FRAMES:
                 self.range_ready = True
                 self.range_cd_frame_count = 0
+                self.change_animation(self.anim_idle)
 
         # Update block
         if self.is_blocking:
@@ -681,7 +705,6 @@ Obstacles.add(Obstacle("backpack.png", (412,200)))
 
 ## --- GAME TIMERS --- ##
 clock = pygame.Clock()
-
 invulnerable_timer = 0.0 # not instant death when touch zombie
 spawn_timer = 0.0
 spawn_interval = 2.0     # every 2 seconds
@@ -762,6 +785,7 @@ heart_half = pygame.transform.scale(heart_half, heart_size)
 heart_empty = pygame.transform.scale(heart_empty, heart_size)
 
 ## --- CUTSCENES --- ##
+op_0 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "op_0.png").convert_alpha(),(WINDOW_WIDTH, WINDOW_HEIGHT))
 op_1 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "op_1.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 op_2 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "op_2.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 op_3 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "op_3.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
@@ -771,7 +795,14 @@ op_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "opening scene" / "
 win_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "win.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 lose_img = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "closing scene" / "lose.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 
-game_state = "OP1"    # OP1 -> OP2 -> OP3 -> OP4 -> OP5 -> PLAYING -> WIN/LOSE
+## --- TUTORIAL --- ##
+tutor_1 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_1.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_2 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_2.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_3 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_3.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_4 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_4.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_5.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+
+game_state = "OP0"    # OP1 -> OP2 -> OP3 -> OP4 -> OP5 -> TUTORIALS -> PLAYING -> WIN/LOSE
 #cutscene_timer = 3.0 # seconds per slide pls change it na lang
 
 # =========================================================================
@@ -985,6 +1016,10 @@ while Running:
             lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
             window.blit(lose_surface, lose_rect)
     # Draw Cutscenes
+    elif game_state == "OP0":
+        window.blit(op_0, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "OP1"
     elif game_state == "OP1":
         window.blit(op_1, (0, 0))
         if B_DASH.is_toggled():
@@ -1014,7 +1049,25 @@ while Running:
                 pygame.display.update()
             game_state = "TUTORIAL1"
     elif game_state == "TUTORIAL1":
-        game_state = "PLAYING"
+        window.blit(tutor_1, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "TUTORIAL2"
+    elif game_state == "TUTORIAL2":
+        window.blit(tutor_2, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "TUTORIAL3"
+    elif game_state == "TUTORIAL3":
+        window.blit(tutor_3, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "TUTORIAL4"
+    elif game_state == "TUTORIAL4":
+        window.blit(tutor_4, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "TUTORIAL5"
+    elif game_state == "TUTORIAL5":
+        window.blit(tutor_5, (0, 0))
+        if B_DASH.is_toggled():
+            game_state = "PLAYING"
     pygame.display.update()
 
 # =========================================================================
