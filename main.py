@@ -8,6 +8,7 @@ Game where zombies have taken over your school and you have to fight them
 
 from sys import exit
 import pygame
+from pygame import mixer
 from pathlib import Path
 from pynnacle_nexus import *
 import random
@@ -84,8 +85,6 @@ RANGE_COOLDOWN_FRAMES = 30
 
 GAME_DURATION = 180.0 # in seconds
 
-GAME_DURATION = 30.0
-
 # =========================================================================
 # CLASSES
 # =========================================================================
@@ -156,6 +155,8 @@ class Player(pygame.sprite.Sprite):
         self.is_melee_attacking = False # used for melee
         # rectangle slightly larger than player for melee attack range
         self.melee_range_box = pygame.Rect(self.rect.centerx, self.rect.centery, 210, 210)
+        self.range_ready = True
+        self.range_cd_frame_count = 0
 
         #range attack
         self.range_ready = True
@@ -262,7 +263,7 @@ class Player(pygame.sprite.Sprite):
     def activate_powerup(self, powerup_type):
         # Health is permanent and does not occupy the temporary power-up slot
         if powerup_type == "health":
-            health_increase = min(1, 5 - self.max_hp)
+            health_increase = min(1, 5 - int(self.max_hp))
             if health_increase > 0:
                 self.max_hp += health_increase
                 self.hp = min(self.hp + health_increase, self.max_hp)
@@ -681,6 +682,11 @@ class Obstacle(pygame.sprite.Sprite):
 # INITIALIZATION
 # =========================================================================
 pygame.init()
+pygame.mixer.init()
+
+mixer.music.load("fighreal.mp3")
+mixer.music.set_volume(0.7)
+mixer.music.play(-1)
 
 ## --- DISPLAY SURFACE --- ##
 window = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
@@ -814,7 +820,6 @@ tutor_3 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tu
 tutor_4 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_4.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 tutor_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_5.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
 
-game_state = "TUTORIAL1"
 # =========================================================================
 # GAME LOOP
 # =========================================================================
@@ -1010,21 +1015,16 @@ while Running:
     # Draw Win Message
     elif game_state == "WIN":
         if B_DASH.is_toggled():
+            window.blit(win_img, (0,0))
             start_game()
             game_state = "PLAYING"
-        else:
-            win_surface = font.render("YOU WIN!", True, (34, 139, 34))
-            win_rect = win_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
-            window.blit(win_surface, win_rect)
+
     # Draw Lose Message
     elif game_state == "LOSE":
+        window.blit(lose_img,(0,0))
         if B_DASH.is_toggled():
             start_game()
             game_state = "PLAYING"
-        else:
-            lose_surface = font.render("YOU LOSE! GAME OVER", True, (180, 30, 30))
-            lose_rect = lose_surface.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
-            window.blit(lose_surface, lose_rect)
     # Draw Cutscenes
     elif game_state == "OP0":
         window.blit(op_0, (0, 0))
@@ -1056,7 +1056,6 @@ while Running:
             for i in range(255):
                 fadeout.set_alpha(i)
                 window.blit(fadeout, (0, 0))
-                pygame.display.update()
             game_state = "TUTORIAL1"
     elif game_state == "TUTORIAL1":
         window.blit(tutor_1, (0, 0))
