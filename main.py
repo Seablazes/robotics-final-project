@@ -80,6 +80,9 @@ INVULNERABILITY_DURATION = 1.0 # invulnerability after being attacked
 FIREBALL_SPEED = 100 # movement speed of Longy's projectiles
 POWERUP_DURATION = 5.0
 POWERUP_DISAPPEAR_TIME = 4.0
+RANGE_COOLDOWN_FRAMES = 30
+
+GAME_DURATION = 30.0 # in seconds
 
 GAME_DURATION = 30.0
 
@@ -91,8 +94,8 @@ class Animation(object):
     def __init__(self, folder, prefix, n, rate, scale=0.4):
         # <Animation>.frames returns the images in an animation/spritesheet
         self.frames = []
-        for i in range(0, n):
-            img = pygame.image.load(folder / f"{prefix}_{i}.png").convert_alpha()
+        for number in range(0, n):
+            img = pygame.image.load(folder / f"{prefix}_{number}.png").convert_alpha()
             img = pygame.transform.scale(img, (img.width * scale, img.height * scale))
             self.frames.append(img)
         # <Animation>.rate is used for animation timing
@@ -143,7 +146,7 @@ class Player(pygame.sprite.Sprite):
         # Attacks
         self.melee_ready = True
         self.melee_frame_counter = 0
-        self.is_melee_attacking = False # used for both ranged and melee
+        self.is_melee_attacking = False # used for melee
         # rectangle slightly larger than player for melee attack range
         self.melee_range_box = pygame.Rect(self.rect.centerx, self.rect.centery, 210, 210)
 
@@ -179,6 +182,24 @@ class Player(pygame.sprite.Sprite):
             self.change_animation(self.anim_melee)
             self.is_melee_attacking = True
             self.melee_ready = False
+
+    # Starts long-ranged attack
+    def start_range(self):
+        if self.range_ready:
+            if self.facing_x == 0 and self.facing_y == 0:
+                direction = (RIGHT, 0)
+            else:
+                direction = (self.facing_x, self.facing_y)
+
+            Projectiles.add(
+                CassProjectile(
+                    self.rect.centerx,
+                    self.rect.centery,
+                    direction
+                )
+            )
+
+            self.range_ready = False
 
     # Starts and ends block
     def start_block(self):
@@ -290,6 +311,14 @@ class Player(pygame.sprite.Sprite):
                 self.is_melee_attacking = False
                 self.melee_frame_counter = 0
                 self.change_animation(self.anim_idle)
+
+        # Update ranged attack cooldown
+        if not self.range_ready:
+            self.range_cd_frame_count += 1
+
+            if self.range_cd_frame_count >= RANGE_COOLDOWN_FRAMES:
+                self.range_ready = True
+                self.range_cd_frame_count = 0
 
         # Update block
         if self.is_blocking:
@@ -543,6 +572,56 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         Projectiles.remove(self)
         self.kill()
 
+class CassProjectile(pygame.sprite.Sprite): # Cass's ranged attack
+   def __init__(self, projectile_x, projectile_y, direction):
+       super().__init__()
+       self.projectile_type = "cass"
+
+       # Set projectile direction
+       self.direction = list(direction)
+
+       # Get correct sprites
+       if self.direction[1] == 0: # left, right
+           self.anim_projectile = Animation(IMAGES_DIR / 'cass_range', 'cass_horizontal', 2, 0.3, 1.0)
+       elif self.direction[0] == 0: # up, down
+           self.anim_projectile = Animation(IMAGES_DIR / 'cass_range', 'cass_vertical', 2, 0.3, 1.0)
+       else: # diagonal
+           self.anim_projectile = Animation(IMAGES_DIR / 'cass_range', 'cass_diagonal', 2, 0.3, 1.0)
+
+       # Flip sprites depending on direction
+       if self.direction[0] == LEFT:
+           self.anim_projectile.flip_horizontal()
+       if self.direction[1] == DOWN:
+           self.anim_projectile.flip_vertical()
+
+       # Animate
+       self.anim_index = 0
+       self.image = self.anim_projectile.frames[0]
+       self.rect = self.image.get_frect(center=(projectile_x, projectile_y))
+
+
+   def update(self):
+       # Animate
+       self.anim_index += self.anim_projectile.rate
+       if self.anim_index >= len(self.anim_projectile.frames):
+           self.anim_index = 0
+       self.image = self.anim_projectile.frames[int(self.anim_index)]
+
+       # Move in direction
+       self.rect.centerx += FIREBALL_SPEED * self.direction[0] * dt
+       self.rect.centery += FIREBALL_SPEED * self.direction[1] * dt
+
+       # Remove out-of-bounds projectile
+       if self.rect.centerx >= WINDOW_WIDTH or self.rect.centerx <= 0:
+           self.die()
+       if self.rect.centery >= WINDOW_HEIGHT or self.rect.centery <= 0:
+           self.die()
+
+
+   def die(self):
+       Projectiles.remove(self)
+       self.kill()
+
 class PowerUp(pygame.sprite.Sprite):
     def __init__(self, powerup_type, pos):
         super().__init__()
@@ -716,6 +795,10 @@ while Running:
         if B_MELEE.is_toggled() and not Player.is_blocking and not Player.is_dashing:
             Player.start_melee()
 
+        # Range attack
+        if B_RANGE.is_toggled() and not Player.is_blocking and not Player.is_dashing:
+            Player.start_range()
+
         # Block
         if B_SHIELD.read() == 0: # reads 0 when pressed
             if not Player.is_dashing and not Player.is_melee_attacking:
@@ -795,8 +878,18 @@ while Running:
             spawn_zombie()
 
         # Projectiles Do Damage
-        for projectile in Projectiles:
-            if projectile.projectile_type == "Fireball":
+        for projectile in list(Projectiles):
+
+            # Cass's ranged attack damages zombies
+            if projectile.projectile_type == "cass":
+                for zombie in list(Zombies):
+                    if projectile.rect.colliderect(zombie.rect):
+                        zombie.hit(projectile.rect)
+                        projectile.die()
+                        break
+
+            # Longy's fireballs damage Cass
+            elif projectile.projectile_type == "Fireball":
                 if Player.rect.colliderect(projectile.rect):
                     if invulnerable_timer <= 0 and not Player.is_blocking and not Player.is_dashing:
                         Player.hit()
