@@ -84,6 +84,8 @@ RANGE_COOLDOWN_FRAMES = 30
 
 GAME_DURATION = 180.0 # in seconds
 
+GAME_DURATION = 30.0
+
 # =========================================================================
 # CLASSES
 # =========================================================================
@@ -805,6 +807,14 @@ tutor_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tu
 game_state = "OP0"    # OP1 -> OP2 -> OP3 -> OP4 -> OP5 -> TUTORIALS -> PLAYING -> WIN/LOSE
 #cutscene_timer = 3.0 # seconds per slide pls change it na lang
 
+## --- TUTORIAL --- ##
+tutor_1 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_1.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_2 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_2.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_3 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_3.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_4 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_4.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+tutor_5 = pygame.transform.scale(pygame.image.load(IMAGES_DIR / "tutorial" / "tutor_5.png").convert_alpha(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+
+game_state = "TUTORIAL1"
 # =========================================================================
 # GAME LOOP
 # =========================================================================
