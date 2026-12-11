@@ -784,6 +784,10 @@ while Running:
         if B_MELEE.is_toggled() and not Player.is_blocking and not Player.is_dashing:
             Player.start_melee()
 
+        # Range attack
+        if B_RANGE.is_toggled() and not Player.is_blocking and not Player.is_dashing:
+            Player.start_range()
+
         # Block
         if B_SHIELD.read() == 0: # reads 0 when pressed
             if not Player.is_dashing and not Player.is_melee_attacking:
