@@ -8,6 +8,7 @@ Game where zombies have taken over your school and you have to fight them
 
 from sys import exit
 import pygame
+from pygame import mixer
 from pathlib import Path
 from pynnacle_nexus import *
 import random
@@ -27,11 +28,13 @@ GAME_AREA_RIGHT = 1280
 
 MAX_FPS = 60
 
+
 ## --- FILE DIRECTORIES --- ##
 BASE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = BASE_DIR / 'assets'
 IMAGES_DIR = BASE_DIR / 'assets' / 'images'
 PLAYER_SPRITES = IMAGES_DIR / "Cass"
+AUDIO_DIR = BASE_DIR / 'assets' / 'audio'
 
 ## --- PINNACLE NEXUS --- ##
 JOYSTICK_X = AnalogInput(A4)
@@ -656,6 +659,11 @@ class Obstacle(pygame.sprite.Sprite):
 # INITIALIZATION
 # =========================================================================
 pygame.init()
+pygame.mixer.init()
+
+mixer.music.load(AUDIO_DIR / "music" / "fightreal.mp3")
+mixer.music.set_volume(0.7)
+mixer.music.play(-1)
 
 ## --- DISPLAY SURFACE --- ##
 window = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
