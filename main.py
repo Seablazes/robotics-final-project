@@ -82,7 +82,7 @@ POWERUP_DURATION = 5.0
 POWERUP_DISAPPEAR_TIME = 4.0
 RANGE_COOLDOWN_FRAMES = 30
 
-GAME_DURATION = 30.0
+GAME_DURATION = 30.0 # in seconds
 
 # =========================================================================
 # CLASSES
