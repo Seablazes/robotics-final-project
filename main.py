@@ -699,6 +699,7 @@ def start_game():
     spawn_timer = 0.0
     spawn_interval = 2.0     # every 2 seconds
     game_timer = GAME_DURATION
+    # reset player stuff
     Player.hp = 5.0          # 5 hearts (10 hits)
     Player.dash_ready = True
     Player.melee_ready = True
