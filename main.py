@@ -700,6 +700,11 @@ def start_game():
     spawn_interval = 2.0     # every 2 seconds
     game_timer = GAME_DURATION
     Player.hp = 5.0          # 5 hearts (10 hits)
+    Player.dash_ready = True
+    Player.melee_ready = True
+    Player.block_ready = True
+    Player.range_ready = True
+    Player.facing_x, Player.facing_y = 0, 0
     Player.rect.center = (WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2)
 start_game()
 
