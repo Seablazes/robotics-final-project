@@ -92,8 +92,8 @@ class Animation(object):
     def __init__(self, folder, prefix, n, rate, scale=0.4):
         # <Animation>.frames returns the images in an animation/spritesheet
         self.frames = []
-        for i in range(0, n):
-            img = pygame.image.load(folder / f"{prefix}_{i}.png").convert_alpha()
+        for number in range(0, n):
+            img = pygame.image.load(folder / f"{prefix}_{number}.png").convert_alpha()
             img = pygame.transform.scale(img, (img.width * scale, img.height * scale))
             self.frames.append(img)
         # <Animation>.rate is used for animation timing
