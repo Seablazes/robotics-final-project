@@ -291,6 +291,14 @@ class Player(pygame.sprite.Sprite):
                 self.melee_frame_counter = 0
                 self.change_animation(self.anim_idle)
 
+        # Update ranged attack cooldown
+        if not self.range_ready:
+            self.range_cd_frame_count += 1
+
+            if self.range_cd_frame_count >= RANGE_COOLDOWN_FRAMES:
+                self.range_ready = True
+                self.range_cd_frame_count = 0
+
         # Update block
         if self.is_blocking:
             self.blocking_frame_count += 1
