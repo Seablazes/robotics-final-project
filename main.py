@@ -180,6 +180,24 @@ class Player(pygame.sprite.Sprite):
             self.is_melee_attacking = True
             self.melee_ready = False
 
+    # Starts long-ranged attack
+    def start_range(self):
+        if self.range_ready:
+            if self.facing_x == 0 and self.facing_y == 0:
+                direction = (RIGHT, 0)
+            else:
+                direction = (self.facing_x, self.facing_y)
+
+            Projectiles.add(
+                CassProjectile(
+                    self.rect.centerx,
+                    self.rect.centery,
+                    direction
+                )
+            )
+
+            self.range_ready = False
+
     # Starts and ends block
     def start_block(self):
         if self.block_ready and not self.is_dashing:
