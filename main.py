@@ -543,6 +543,56 @@ class Fireball(pygame.sprite.Sprite): # Projectiles
         Projectiles.remove(self)
         self.kill()
 
+class CassProjectile(pygame.sprite.Sprite): # Cass's ranged attack
+   def __init__(self, projectile_x, projectile_y, direction):
+       super().__init__()
+       self.projectile_type = "cass"
+
+       # Set projectile direction
+       self.direction = list(direction)
+
+       # Get correct sprites
+       if self.direction[1] == 0: # left, right
+           self.anim_projectile = Animation(IMAGES_DIR / 'cass_range', 'cass_horizontal', 2, 0.3, 1.0)
+       elif self.direction[0] == 0: # up, down
+           self.anim_projectile = Animation(IMAGES_DIR / 'cass_range', 'cass_vertical', 2, 0.3, 1.0)
+       else: # diagonal
+           self.anim_projectile = Animation(IMAGES_DIR / 'cass_range', 'cass_diagonal', 2, 0.3, 1.0)
+
+       # Flip sprites depending on direction
+       if self.direction[0] == LEFT:
+           self.anim_projectile.flip_horizontal()
+       if self.direction[1] == DOWN:
+           self.anim_projectile.flip_vertical()
+
+       # Animate
+       self.anim_index = 0
+       self.image = self.anim_projectile.frames[0]
+       self.rect = self.image.get_frect(center=(projectile_x, projectile_y))
+
+
+   def update(self):
+       # Animate
+       self.anim_index += self.anim_projectile.rate
+       if self.anim_index >= len(self.anim_projectile.frames):
+           self.anim_index = 0
+       self.image = self.anim_projectile.frames[int(self.anim_index)]
+
+       # Move in direction
+       self.rect.centerx += FIREBALL_SPEED * self.direction[0] * dt
+       self.rect.centery += FIREBALL_SPEED * self.direction[1] * dt
+
+       # Remove out-of-bounds projectile
+       if self.rect.centerx >= WINDOW_WIDTH or self.rect.centerx <= 0:
+           self.die()
+       if self.rect.centery >= WINDOW_HEIGHT or self.rect.centery <= 0:
+           self.die()
+
+
+   def die(self):
+       Projectiles.remove(self)
+       self.kill()
+
 class PowerUp(pygame.sprite.Sprite):
     def __init__(self, powerup_type, pos):
         super().__init__()
