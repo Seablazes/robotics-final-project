@@ -982,7 +982,7 @@ while Running:
             window.blit(lose_surface, lose_rect)
     # Draw Cutscenes
     elif game_state == "OP0":
-        window.blit(op_1, (0, 0))
+        window.blit(op_0, (0, 0))
         if B_DASH.is_toggled():
             game_state = "OP1"
     elif game_state == "OP1":
