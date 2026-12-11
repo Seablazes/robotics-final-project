@@ -1004,6 +1004,7 @@ while Running:
     elif game_state == "OP5":
         window.blit(op_5, (0, 0))
         if B_DASH.is_toggled():
+            # fades into the tutorial
             fadeout = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT))
             fadeout = fadeout.convert()
             fadeout.fill((25,9,46))
