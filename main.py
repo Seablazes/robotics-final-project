@@ -784,6 +784,17 @@ while Running:
 
     ## --- GAME LOOP --- ##
     if game_state == "PLAYING":
+        # Light up leds
+        if B_MELEE.read() == 0: LED_MELEE.on()
+        else: LED_MELEE.off()
+        if B_RANGE.read() == 0: LED_RANGE.on()
+        else: LED_RANGE.off()
+        if B_SHIELD.read() == 0: LED_SHIELD.on()
+        else: LED_SHIELD.off()
+        if B_DASH.read() == 0: LED_DASH.on()
+        else: LED_DASH.off()
+
+        # Inputs
         x_move, y_move = JOYSTICK_X.read(), JOYSTICK_Y.read()
 
         # Attack
