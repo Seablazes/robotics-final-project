@@ -885,7 +885,6 @@ while Running:
 
         # Projectiles Do Damage
         for projectile in list(Projectiles):
-
             # Cass's ranged attack damages zombies
             if projectile.projectile_type == "cass":
                 for zombie in list(Zombies):
