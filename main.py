@@ -143,7 +143,7 @@ class Player(pygame.sprite.Sprite):
         # Attacks
         self.melee_ready = True
         self.melee_frame_counter = 0
-        self.is_melee_attacking = False # used for both ranged and melee
+        self.is_melee_attacking = False # used for melee
         # rectangle slightly larger than player for melee attack range
         self.melee_range_box = pygame.Rect(self.rect.centerx, self.rect.centery, 210, 210)
 
